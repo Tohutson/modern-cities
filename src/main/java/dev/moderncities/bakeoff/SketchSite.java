@@ -269,11 +269,34 @@ final class SketchSite {
     }
 
     static Geometry intersection(Geometry a, Geometry b) {
-        return OverlayNGRobust.overlay(a, b, OverlayNG.INTERSECTION);
+        return OverlayNGRobust.overlay(homogeneous(a), homogeneous(b), OverlayNG.INTERSECTION);
     }
 
     static Geometry diff(Geometry a, Geometry b) {
-        return OverlayNGRobust.overlay(a, b, OverlayNG.DIFFERENCE);
+        Geometry ha = homogeneous(a);
+        Geometry hb = homogeneous(b);
+        if (ha.isEmpty() || hb.isEmpty()) {
+            return ha;
+        }
+        return OverlayNGRobust.overlay(ha, hb, OverlayNG.DIFFERENCE);
+    }
+
+    private static Geometry homogeneous(Geometry g) {
+        if (g.isEmpty() || !(g instanceof org.locationtech.jts.geom.GeometryCollection)
+                || g instanceof org.locationtech.jts.geom.MultiPolygon
+                || g instanceof org.locationtech.jts.geom.MultiLineString
+                || g instanceof org.locationtech.jts.geom.MultiPoint) {
+            return g;
+        }
+        List<Polygon> polys = polygons(g);
+        if (!polys.isEmpty()) {
+            return GEOMETRY.createMultiPolygon(polys.toArray(Polygon[]::new));
+        }
+        List<LineString> lines = lines(g);
+        if (!lines.isEmpty()) {
+            return GEOMETRY.createMultiLineString(lines.toArray(LineString[]::new));
+        }
+        return GEOMETRY.createPolygon();
     }
 
     static List<LineString> lines(Geometry g) {

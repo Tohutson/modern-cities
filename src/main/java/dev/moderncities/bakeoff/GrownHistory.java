@@ -27,7 +27,12 @@ import static dev.moderncities.bakeoff.SketchNetwork.RoadClass;
 import static dev.moderncities.bakeoff.SketchSite.*;
 
 final class GrownHistory {
-    private record Proposal(Coordinate from, double angle, double distance, RoadClass type, PreparedGeometry zone) {}
+    private record Proposal(Coordinate from, double angle, double distance, RoadClass type,
+                            PreparedGeometry zone, double curve) {
+        Proposal(Coordinate from, double angle, double distance, RoadClass type, PreparedGeometry zone) {
+            this(from, angle, distance, type, zone, 0);
+        }
+    }
 
     private final SketchNetwork network;
     private final SketchSite site;
@@ -54,8 +59,11 @@ final class GrownHistory {
             queue.add(new Proposal(founding, radial, site.radius * 1.2, RoadClass.ARTERIAL, site.prepared));
         }
         runEra();
-        expandGrid(PREWAR, angle - .31, 115, 180, .021);
-        expandGrid(RETAIL, angle + Math.PI/2, 284, Double.POSITIVE_INFINITY, 0);
+        if (site.radius >= site.m(900)) {
+            ringArterial(founding, angle, site.radius * 0.58);
+        }
+        expandPrewar(founding, angle);
+        expandRetail(angle + Math.PI / 2);
         runEra();
 
         network.closeFoundingStreets();
@@ -115,22 +123,61 @@ final class GrownHistory {
         points.clear();
     }
 
+    /** Adds a multi-segment ring arterial around the city core to tie outer radials together. */
+    private void ringArterial(Coordinate centre, double startAngle, double ringRadius) {
+        int segments = 28;
+        var ring = new Coordinate[segments + 1];
+        for (int i = 0; i <= segments; i++) {
+            double theta = startAngle + i * Math.TAU / segments;
+            ring[i] = move(centre, theta, ringRadius);
+        }
+        for (LineString arc : site.clip(line(ring), site.safe, site.prepared)) {
+            if (arc.getLength() < site.m(18)) continue;
+            if (!network.repair) {
+                network.add(RoadClass.ARTERIAL, arc);
+                continue;
+            }
+            if (network.place(List.of(new Road(arc, RoadClass.ARTERIAL, false)))) continue;
+            // Fall back to shorter dry chunks if a single waterfront-parallel section fails placement.
+            var indexed = new LengthIndexedLine(arc);
+            double total = arc.getLength();
+            double step = site.m(350);
+            for (double start = 0; start < total; start += step) {
+                double end = Math.min(total, start + step);
+                if (end - start < site.m(18)) continue;
+                var chunk = (LineString) indexed.extractLine(start, end);
+                network.place(List.of(new Road(chunk, RoadClass.ARTERIAL, false)));
+            }
+        }
+    }
+
     private void seedSuburb(Polygon parcel, PreparedGeometry zone) {
         var bounds = parcel.getEnvelopeInternal();
         double span = Math.hypot(bounds.getWidth(), bounds.getHeight());
+        var collectors = new ArrayList<Proposal>();
         for (double angle : new double[]{-.15, Math.PI/2 - .15}) {
-            for (double shift = -span/2 + site.m(315); shift < span/2; shift += site.m(940)) {
+            int index = 0;
+            for (double shift = -span/2 + site.m(315); shift < span/2; shift += site.m(420), index++) {
+                RoadClass type = index % 2 == 0 ? RoadClass.ARTERIAL : RoadClass.COLLECTOR;
                 Coordinate anchor = move(bounds.centre(), angle + Math.PI/2, shift);
                 for (LineString section : site.clip(StreetPatterns.axis(anchor, angle, span), parcel, zone)) {
-                    if (section.getLength() < site.m(220)) {
+                    if (section.getLength() < site.m(type == RoadClass.ARTERIAL ? 220 : 170)) {
                         continue;
                     }
                     Coordinate seed = section.getCentroid().getCoordinate();
-                    queue.add(new Proposal(seed, angle, section.getLength()*.55, RoadClass.ARTERIAL, zone));
-                    queue.add(new Proposal(seed, angle+Math.PI, section.getLength()*.55, RoadClass.ARTERIAL, zone));
+                    var forward = new Proposal(seed, angle, section.getLength()*.55, type, zone);
+                    var backward = new Proposal(seed, angle+Math.PI, section.getLength()*.55, type, zone);
+                    if (type == RoadClass.ARTERIAL) {
+                        queue.add(forward);
+                        queue.add(backward);
+                    } else {
+                        collectors.add(forward);
+                        collectors.add(backward);
+                    }
                 }
             }
         }
+        queue.addAll(collectors);
         for (SketchSite.Bridge bridge : site.bridges) {
             for (int end : new int[]{0, bridge.axis().getNumPoints()-1}) {
                 Coordinate tip = bridge.axis().getCoordinateN(end);
@@ -143,28 +190,59 @@ final class GrownHistory {
         }
     }
 
-    private void expandGrid(String district, double angle, double spacing, double cross, double turn) {
-        var area = site.districts.get(district).area().buffer(site.m(18));
+    private void expandPrewar(Coordinate founding, double baseAngle) {
+        var area = site.districts.get(PREWAR).area().buffer(site.m(18));
+        var prepared = PreparedGeometryFactory.prepare(area);
+        var locals = new ArrayList<Proposal>();
+        for (Polygon parcel : polygons(intersection(area, site.safe))) {
+            if (parcel.getArea() < site.m(85) * site.m(85)) continue;
+            Coordinate interior = parcel.getInteriorPoint().getCoordinate();
+            double bearing = interior.x < founding.x - site.m(40) ? baseAngle + .21 : baseAngle - .31;
+            expandPatch(parcel, prepared, bearing, 115, 180, .021, .016, 2, true, locals);
+        }
+        queue.addAll(locals);
+    }
+
+    private void expandRetail(double angle) {
+        var area = site.districts.get(RETAIL).area().buffer(site.m(18));
         Geometry dryArea = GEOMETRY.createMultiPolygon(
                 polygons(intersection(area, site.safe)).toArray(Polygon[]::new));
-        var prepared = PreparedGeometryFactory.prepare(area);
+        var locals = new ArrayList<Proposal>();
+        expandPatch(dryArea, PreparedGeometryFactory.prepare(area), angle, 155, 120, 0, 0, 1, false, locals);
+        queue.addAll(locals);
+    }
+
+    private void expandPatch(Geometry dryArea, PreparedGeometry zone, double angle, double spacing, double cross,
+                             double turn, double curve, int collectorEvery, boolean crossCollectors,
+                             List<Proposal> locals) {
         var dry = PreparedGeometryFactory.prepare(dryArea);
         var bounds = dryArea.getEnvelopeInternal();
         Coordinate centre = bounds.centre();
         double diagonal = Math.hypot(bounds.getWidth(), bounds.getHeight());
         for (int family = 0; family < (Double.isFinite(cross) ? 2 : 1); family++) {
-            double axis = angle + family*Math.PI/2;
+            double axis = angle + family * Math.PI / 2;
             double separation = site.m(family == 0 ? spacing : cross);
-            for (double offset = -diagonal/2 + separation*.54; offset < diagonal/2; offset += separation) {
-                Coordinate anchor = move(centre, axis + Math.PI/2, offset);
+            int lineIndex = 0;
+            for (double offset = -diagonal / 2 + separation * .54; offset < diagonal / 2; offset += separation, lineIndex++) {
+                boolean isCollector = collectorEvery > 0 && (family == 0 || crossCollectors)
+                        && lineIndex % collectorEvery == 0;
+                RoadClass type = isCollector ? RoadClass.COLLECTOR : RoadClass.LOCAL;
+                Coordinate anchor = move(centre, axis + Math.PI / 2, offset);
                 var ray = StreetPatterns.axis(anchor, axis, diagonal);
                 for (var segment : site.clip(ray, dryArea, dry)) {
                     if (segment.getLength() > site.m(85)) {
                         Coordinate middle = segment.getCentroid().getCoordinate();
                         if (site.dry(middle)) {
-                            queue.add(new Proposal(middle, axis + turn, segment.getLength()*.56, RoadClass.LOCAL, prepared));
-                            queue.add(new Proposal(middle, axis + Math.PI + turn, segment.getLength()*.56,
-                                    RoadClass.LOCAL, prepared));
+                            var forward = new Proposal(middle, axis + turn, segment.getLength() * .56, type, zone, curve);
+                            var backward = new Proposal(middle, axis + Math.PI + turn, segment.getLength() * .56,
+                                    type, zone, -curve);
+                            if (type == RoadClass.COLLECTOR) {
+                                queue.add(forward);
+                                queue.add(backward);
+                            } else {
+                                locals.add(forward);
+                                locals.add(backward);
+                            }
                         }
                     }
                 }
@@ -218,7 +296,7 @@ final class GrownHistory {
             if (meetsStreet && proposal.type() == RoadClass.LOCAL && path.size() > 3) {
                 break;
             }
-            heading = Math.atan2(next.y-from.y, next.x-from.x);
+            heading = Math.atan2(next.y-from.y, next.x-from.x) + proposal.curve();
             from = next;
             remaining -= traveled;
         }

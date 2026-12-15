@@ -39,11 +39,11 @@ final class FinalRound {
                 : streetwork(network.roads).buffer(site.m(36));
         Geometry cells = diff(suburb, setback);
         for (Polygon cell : polygons(cells)) {
-            if (cell.getArea() < site.m(125) * site.m(125)) {
+            if (cell.getArea() < site.m(105) * site.m(105)) {
                 continue;
             }
             // The post-war clearance includes the setback from an existing street.
-            double insetDistance = site.m(network.repair ? 48 : 34);
+            double insetDistance = site.m(network.repair ? 42 : 34);
             for (Polygon inset : polygons(cell.buffer(-insetDistance))) {
                 var ring = (LineString) DouglasPeuckerSimplifier.simplify(inset.getExteriorRing(), site.m(14));
                 var neighbourhood = PreparedGeometryFactory.prepare(cell);

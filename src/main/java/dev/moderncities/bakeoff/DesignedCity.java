@@ -83,8 +83,12 @@ public final class DesignedCity {
         }
         long surveyed = System.nanoTime();
         var original = SketchMain.plan("C", inputs.groundGeometry());
-        var graph = SketchMain.plan("C", inputs.geometry(), true);
-        var streetAudit = StreetCleanup.inspect(graph.site(), graph.roads());
+        var planned = SketchMain.plan("C", inputs.geometry(), true);
+        double beforeMetres = planned.roads().stream().mapToDouble(road -> road.path().getLength()).sum();
+        var streetCleanup = StreetCleanup.clean(planned.site(), planned.roads());
+        var graph = streetCleanup.roads().isEmpty() ? planned : planned.withRoads(streetCleanup.roads());
+        double afterMetres = graph.roads().stream().mapToDouble(road -> road.path().getLength()).sum();
+        double removedMetres = Math.max(0, (beforeMetres - afterMetres) / graph.site().m(1));
         long network = System.nanoTime();
         byte[] ring = site.rings();
         int[] widths = new int[ring.length];
@@ -106,7 +110,8 @@ public final class DesignedCity {
         var pavement = new JsonObject();
         var gson = new Gson();
         inputs.description().add("street_cleanup", gson.toJsonTree(java.util.Map.of(
-                "before", streetAudit, "after", streetAudit, "removed_metres", 0)));
+                "before", streetCleanup.before(), "after", streetCleanup.after(),
+                "removed_metres", removedMetres)));
         inputs.description().add("growth_finish", gson.toJsonTree(graph.finishAudit()));
         inputs.description().addProperty("underlying_surface_hash", audit.hash());
         pavement.add("before", gson.toJsonTree(raster.stepsBefore()));

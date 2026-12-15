@@ -73,7 +73,11 @@ final class SketchNetwork {
     }
 
     boolean place(List<Road> proposal) {
-        return placement == null ? roads.addAll(proposal) : placement.place(proposal, roads);
+        return place(proposal, placement, roads);
+    }
+
+    private boolean place(List<Road> proposal, StreetPlacement targetPlacement, List<Road> targetRoads) {
+        return targetPlacement == null ? targetRoads.addAll(proposal) : targetPlacement.place(proposal, targetRoads);
     }
 
     void waterfront() {
@@ -118,23 +122,110 @@ final class SketchNetwork {
     }
 
     private void fitApproach(Coordinate tip, Polygon parcel, LandLinks router) {
+        fitApproach(tip, parcel, router, placement, roads, true);
+    }
+
+    private void fitApproach(Coordinate tip, Polygon parcel, LandLinks router,
+                             StreetPlacement targetPlacement, List<Road> targetRoads, boolean fallbackAllRoads) {
         var point = GEOMETRY.createPoint(tip);
         var targets = new ArrayList<Coordinate>();
-        for (Road road : roads) {
+        for (Road road : targetRoads) {
             if (road.bridge() || road.path().getEnvelopeInternal().distance(point.getEnvelopeInternal()) > site.m(330)) continue;
             targets.add(DistanceOp.nearestPoints(point, road.path())[1]);
             targets.add(road.start());
             targets.add(road.end());
         }
-        targets.sort(Comparator.comparingDouble(tip::distance));
+        targets.sort(Comparator.comparingDouble(tip::distance).thenComparing(Comparator.naturalOrder()));
         for (Coordinate target : targets) {
             double length = tip.distance(target);
             if (length < site.m(.005)) return;
             if (length > site.m(330)) break;
-            if (site.dry(tip, target) && place(List.of(new Road(line(tip, target), RoadClass.ARTERIAL, false)))) return;
+            if (site.dry(tip, target) && place(List.of(new Road(line(tip, target), RoadClass.ARTERIAL, false)),
+                    targetPlacement, targetRoads)) return;
         }
-        List<Road> route = approach(tip, parcel, router);
-        if (route != null && !route.isEmpty()) place(route);
+        List<Road> inParcel = targetRoads.stream().filter(r -> !r.bridge() && parcel.intersects(r.path())).toList();
+        if (inParcel.isEmpty() && fallbackAllRoads) {
+            inParcel = targetRoads.stream().filter(r -> !r.bridge()).toList();
+        }
+        if (inParcel.isEmpty()) return;
+        Road link = router.connect(router.entrances(tip), router.entrances(inParcel),
+                Math.max(site.m(repairedFoundingStreets ? 1100 : 600), site.radius));
+        if (link != null) {
+            for (RoadClass type : new RoadClass[]{RoadClass.ARTERIAL, RoadClass.COLLECTOR, RoadClass.LOCAL}) {
+                if (place(List.of(new Road(link.path(), type, false)), targetPlacement, targetRoads)) return;
+            }
+        }
+        // Snap directly to existing in-parcel junctions/endpoints within 160 m so at.distance(there) < 0.005 avoids tooClose().
+        List<Coordinate> junctions = parcelJunctions(tip, inParcel, site.m(160));
+        for (Coordinate target : junctions) {
+            if (tip.distance(target) < site.m(.005)) return;
+            if (site.dry(tip, target)) {
+                var path = line(tip, target);
+                for (RoadClass type : new RoadClass[]{RoadClass.ARTERIAL, RoadClass.COLLECTOR, RoadClass.LOCAL}) {
+                    if (place(List.of(new Road(path, type, false)), targetPlacement, targetRoads)) return;
+                }
+            }
+        }
+        // Final fallback: connect directly to the nearest dry road point in the parcel/network.
+        var fallback = new ArrayList<Coordinate>();
+        for (Road road : inParcel) {
+            fallback.add(DistanceOp.nearestPoints(point, road.path())[1]);
+        }
+        fallback.sort(Comparator.comparingDouble(tip::distance).thenComparing(Comparator.naturalOrder()));
+        for (Coordinate target : fallback) {
+            if (tip.distance(target) < site.m(.005)) return;
+            if (site.dry(tip, target)) {
+                var path = line(tip, target);
+                for (RoadClass type : new RoadClass[]{RoadClass.ARTERIAL, RoadClass.COLLECTOR, RoadClass.LOCAL}) {
+                    if (place(List.of(new Road(path, type, false)), targetPlacement, targetRoads)) return;
+                }
+            }
+        }
+        // Last resort in repair mode: force a dry connector so the bridge never becomes a dangling stub.
+        if (repair) {
+            var emergency = new ArrayList<Coordinate>(junctions);
+            emergency.addAll(fallback);
+            emergency.sort(Comparator.comparingDouble(tip::distance).thenComparing(Comparator.naturalOrder()));
+            for (Coordinate target : emergency) {
+                if (tip.distance(target) < site.m(.005)) return;
+                if (site.dry(tip, target)) {
+                    var connector = new Road(line(tip, target), RoadClass.LOCAL, false);
+                    targetRoads.add(connector);
+                    if (targetPlacement != null) targetPlacement.record(connector);
+                    return;
+                }
+            }
+        }
+    }
+
+    private List<Coordinate> parcelJunctions(Coordinate tip, List<Road> inParcel, double maxDistance) {
+        var point = GEOMETRY.createPoint(tip);
+        List<Road> near = inParcel.stream()
+                .filter(r -> r.path().getEnvelopeInternal().distance(point.getEnvelopeInternal()) <= maxDistance)
+                .toList();
+        var seen = new ArrayList<Coordinate>();
+        for (int i = 0; i < near.size(); i++) {
+            Road a = near.get(i);
+            addUnique(seen, a.start(), tip, maxDistance);
+            addUnique(seen, a.end(), tip, maxDistance);
+            for (int j = i + 1; j < near.size(); j++) {
+                Road b = near.get(j);
+                if (!a.path().getEnvelopeInternal().intersects(b.path().getEnvelopeInternal())) continue;
+                for (Coordinate at : SketchSite.intersection(a.path(), b.path()).getCoordinates()) {
+                    addUnique(seen, at, tip, maxDistance);
+                }
+            }
+        }
+        seen.sort(Comparator.comparingDouble(tip::distance).thenComparing(Comparator.naturalOrder()));
+        return seen;
+    }
+
+    private void addUnique(List<Coordinate> seen, Coordinate candidate, Coordinate tip, double maxDistance) {
+        if (tip.distance(candidate) > maxDistance) return;
+        for (Coordinate existing : seen) {
+            if (existing.distance(candidate) < site.m(.005)) return;
+        }
+        seen.add(candidate);
     }
 
     private List<Road> approach(Coordinate tip, Polygon parcel, LandLinks router) {
@@ -281,8 +372,7 @@ final class SketchNetwork {
             snapped = node(grown ? CoverageStreets.fill(site, connected, repair) : FinalRound.fillGaps(site, connected));
             if (repair) snapped = stitch(snapped);
             if (grown) {
-                snapped = repair ? node(GrownHistory.branchSuburbs(site, snapped, true))
-                        : node(GrownHistory.branchSuburbs(site, GrownHistory.removeWedges(site, snapped), false));
+                snapped = node(GrownHistory.branchSuburbs(site, GrownHistory.removeWedges(site, snapped), repair));
             } else {
                 snapped = FinalRound.removeSlivers(site, snapped);
             }
@@ -359,37 +449,47 @@ final class SketchNetwork {
     }
 
     private List<Road> stitch(List<Road> noded) {
-        List<List<Road>> parts = components(noded);
-        if (parts.size() < 2) {
-            return noded;
-        }
-        LandLinks router = new LandLinks(site, grown ? 24 : finalRound ? 12 : 32, grown);
-        Map<Integer, Coordinate> main = router.entrances(parts.getFirst());
         List<Road> expanded = new ArrayList<>(noded);
+        LandLinks router = new LandLinks(site, grown ? 24 : finalRound ? 12 : 32, grown);
         var linkPlacement = repair ? new StreetPlacement(site, noded) : null;
+        if (repairDanglingBridges(expanded, router, linkPlacement)) {
+            expanded = node(expanded);
+            if (repair) linkPlacement = new StreetPlacement(site, expanded);
+        }
+        List<List<Road>> parts = components(expanded);
+        if (parts.size() < 2) {
+            return expanded;
+        }
+        Map<Integer, Coordinate> main = router.entrances(parts.getFirst());
         var pending = new ArrayList<>(parts.subList(1, parts.size()));
         var entrances = new java.util.IdentityHashMap<List<Road>, Map<Integer, Coordinate>>();
         // A second pass lets a new connection bring a previously distant fragment into range.
         for (int pass = 0; pass < (finalRound ? 3 : 2) && !pending.isEmpty(); pass++) {
             var remaining = new ArrayList<List<Road>>();
             for (List<Road> part : pending) {
-                boolean mainRoad = part.stream().anyMatch(r -> r.type() == RoadClass.ARTERIAL);
+                boolean mainRoad = part.stream().anyMatch(
+                        r -> r.type() == RoadClass.ARTERIAL || r.type() == RoadClass.COLLECTOR);
                 if (!mainRoad && mileage(part) < site.m(finalRound ? 160 : 450)) {
                     continue;
                 }
                 Map<Integer, Coordinate> entrance = grown
                         ? entrances.computeIfAbsent(part, router::entrances) : router.entrances(part);
-                double limit = mainRoad ? 1150 : 325;
+                double maxDistance = site.m(mainRoad ? 1150 : 325);
                 if (finalRound) {
-                    limit = mainRoad ? 1500 : 500;
+                    maxDistance = mainRoad
+                            ? Math.max(site.m(1800), site.radius * 1.4)
+                            : Math.max(site.m(900), site.radius * 0.65);
                 }
-                Road link = router.connect(entrance, main, site.m(limit));
-                if (linkPlacement != null) {
-                    if (link != null && !linkPlacement.place(List.of(link), expanded)) link = null;
-                    if (link == null) link = directStitch(entrance, main, linkPlacement, expanded);
+                Road link = router.connect(entrance, main, maxDistance);
+                if (link != null && !place(List.of(link), linkPlacement, expanded)) {
+                    Road local = new Road(link.path(), RoadClass.LOCAL, link.bridge());
+                    link = link.type() == RoadClass.COLLECTOR && place(List.of(local), linkPlacement, expanded)
+                            ? local : null;
+                }
+                if (link == null && linkPlacement != null) {
+                    link = directStitch(entrance, main, linkPlacement, expanded);
                 }
                 if (link != null) {
-                    if (linkPlacement == null) expanded.add(link);
                     main.putAll(entrance);
                     main.putAll(router.entrances(List.of(link)));
                 } else {
@@ -399,6 +499,45 @@ final class SketchNetwork {
             pending = remaining;
         }
         return node(expanded);
+    }
+
+    private boolean repairDanglingBridges(List<Road> expanded, LandLinks router, StreetPlacement linkPlacement) {
+        if (site.bridges.isEmpty()) return false;
+        Map<Coordinate, List<Road>> incident = adjacency(expanded);
+        List<Coordinate> danglingTips = new ArrayList<>();
+        for (Road road : expanded) {
+            if (!road.bridge()) continue;
+            for (Coordinate tip : List.of(road.start(), road.end())) {
+                if (!site.outlet(tip) && incident.getOrDefault(tip, List.of()).size() == 1) {
+                    danglingTips.add(tip);
+                }
+            }
+        }
+        if (danglingTips.isEmpty()) return false;
+        int before = expanded.size();
+        for (Coordinate tip : danglingTips) {
+            Polygon parcel = nearestBridgeParcel(tip);
+            if (parcel != null) {
+                fitApproach(tip, parcel, router, linkPlacement, expanded, false);
+            }
+        }
+        return expanded.size() > before;
+    }
+
+    private Polygon nearestBridgeParcel(Coordinate tip) {
+        var point = GEOMETRY.createPoint(tip);
+        Polygon best = null;
+        double bestDistance = Double.POSITIVE_INFINITY;
+        for (SketchSite.Bridge bridge : site.bridges) {
+            for (Polygon parcel : List.of(bridge.first(), bridge.second())) {
+                double distance = parcel.distance(point);
+                if (distance < bestDistance) {
+                    bestDistance = distance;
+                    best = parcel;
+                }
+            }
+        }
+        return best;
     }
 
     private Road directStitch(Map<Integer, Coordinate> entrance, Map<Integer, Coordinate> main,

@@ -25,7 +25,7 @@ import dev.moderncities.plan.SiteSelector.Site;
 
 /** The block-resolution ground plan. The preview and chunk generator read the same cells. */
 public final class CityLayout {
-    public static final int PRODUCTION_RADIUS_CAP = 640;
+    public static final int PRODUCTION_RADIUS_CAP = 1024;
     public static final int DRY = Short.MIN_VALUE;
     public static final int SIDEWALK = 4;
     private static final int VERSION = 6;

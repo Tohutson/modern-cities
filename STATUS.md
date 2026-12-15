@@ -1,14 +1,14 @@
 # Current status
 
-`STATUS.md` is the single source of truth for project progress. Repository cleanup reduced `evidence/` from 97 GB to 1.8 GB and removed legacy prototypes, validation/release dumps, superseded `docs/`, and old task artifacts while keeping `evidence/task27`, `evidence/task26b`, `evidence/task11/baseline/site.json`, and the latest city world/preview/screenshot/play runs. `./gradlew --offline build` passes.
+`STATUS.md` is the single source of truth for project progress. `./gradlew --offline build` passes on `26.2`.
 
-Task 27 is a preview-only checkpoint for C (arterial frame, waterfront links, crossings, era districts). Seed 4396 at 640, 1,000, and 2,000 has 72.3%, 72.2%, and 20.8% eligible coverage; wet seed 12345 at 2,000 has 16.8%. Retained bridges number 3, 4, 1, and 1, all joined, with zero water errors and zero deleted length. [Task 27 previews](evidence/task27/index.html).
+Road-network & scale update (in-mod `GrownHistory` / `SeededSite` / `CityLayout`): raised `CityLayout.PRODUCTION_RADIUS_CAP` to `1024`; added `0.58R` ring arterial (`R>=900`), `COLLECTOR` grids/spines, multi-bearing/curved prewar blocks, tighter retail (`155×120 m`) & postwar loop fill, `StreetCleanup.clean`, and `SketchSite` mixed-dimension overlay homogenization.
 
-Large parcels remain stranded, parks plus natural land exceed 20% on three runs, and stubs, road-class split, and district bands remain open. Core continuity is 61.9%, 62.1%, 77.0%, and 58.7%. Separate JVMs agree on all four plan hashes; solo runtime budget is unverified.
+Crossings & reach: `SeededSite` now lowers `substantial` parcel threshold to `0.005`, adds multi-bridge crossings (`420 m` spacing, `60°` bank angle, `140 m` max span), probes nearest-first dry landings (`20–68 m`), and reserves up to `2` central planned-river bridges (`180 m` clearance from channel bridges); `SketchNetwork` adds junction-snapping bridge approaches and wider component stitching.
 
-Task 26b world generation is unchanged (640 audit passed city and strict blend repeatability; 2,000 indexed audit remains active without final hashes). [Task 26b evidence](evidence/task26b/index.html). Open the 640 world with `./gradlew --offline runCityPlay -PcityRun=task26b-final-4396-640-forward`.
+Verification: `runCityPreview` (`R=1024`/`896`) places central river bridges across seeds `4396` (`352` streets, `12` bridges), `12345` (`337` streets, `9` bridges), and `2026` (`241` streets, `7` bridges). Candidate C 2 km bakeoff hits `71.81%` coverage (`10.65%` arterial / `28.88%` collector / `60.47%` local, `12.36%` dead ends, `265` blocks, `6` grains, `3/3` bridges, `0` water errors); `runCityWorld` (`final-4396-640`) passes 22/23 audits (`83` streets, `4` bridges; `17857` natural-bank-within-3-blocks failures remain).
 
 Open deferrals & next task:
-- Task 28: ground, water, and in-world checks of the framed network after review (planting gap, tall banks, bridge bank jogs, live weir behaviour).
-- Task 29: startup (vanilla sampling/saving) and coastal sites with ocean kept; 640 cap remains and seed 4396 has no site at 3,000.
-- Backlog: scale/era mix, C core through-streets, arterial-spacing validation, angled-block massing, grey slabs, crosswalk markings, steep grass steps, and mod compatibility.
+- Task 28: ground, water, and in-world checks (tall banks, bridge bank jogs, planting gap, live weir behaviour, 3D curb/crosswalk dressing).
+- Task 29: startup (vanilla sampling/saving) and coastal sites with ocean kept (`seed 4396` has no site at `3,000`).
+- Backlog: scale/era mix, C core through-streets, arterial-spacing validation, angled-block massing, grey slabs, steep grass steps, and mod compatibility.

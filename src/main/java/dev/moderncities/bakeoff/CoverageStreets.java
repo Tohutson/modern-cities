@@ -69,12 +69,12 @@ final class CoverageStreets {
             }
         }
         double reach = site.m(72);
-        for (int pass = 0; pass < 4; pass++) {
+        for (int pass = 0; pass < 8; pass++) {
             int previous = roads.size();
             var gaps = new ArrayList<Gap>();
             for (Coordinate point : stations) {
                 if (!attempted.contains(point) && !served(point, reach)) {
-                    List<Tie> ties = nearby(point, site.m(450));
+                    List<Tie> ties = nearby(point, site.m(560));
                     if (!ties.isEmpty()) {
                         gaps.add(new Gap(point, ties.getFirst().distance));
                     }
@@ -85,8 +85,8 @@ final class CoverageStreets {
             for (Gap gap : gaps) {
                 Coordinate point = gap.point;
                 if (!served(point, reach)) {
-                    boolean route = pass > 0 && !served(point, site.m(124));
-                    if (connect(point, route) || route) {
+                    boolean route = pass > 0 && !served(point, site.m(105));
+                    if (connect(point, route) || pass >= 2 || served(point, reach)) {
                         attempted.add(point);
                     }
                 }
@@ -132,7 +132,7 @@ final class CoverageStreets {
     }
 
     private boolean connect(Coordinate point, boolean route) {
-        double reach = site.m(440);
+        double reach = site.m(560);
         List<Tie> nearby = nearby(point, reach);
         if (placement != null) {
             return connectFitted(point, nearby, reach) || route && pocket(point, nearby);
@@ -211,7 +211,7 @@ final class CoverageStreets {
             Tie tie = ties.get(i);
             entrances.putAll(router.entrances(tie.point));
         }
-        Road approach = router.connect(router.entrances(point), entrances, site.m(480));
+        Road approach = router.connect(router.entrances(point), entrances, site.m(580));
         if (approach == null) {
             return false;
         }
@@ -219,8 +219,8 @@ final class CoverageStreets {
         Coordinate previous = approachLine.extractPoint(Math.max(0, approachLine.getEndIndex() - site.m(55)));
         double heading = Math.atan2(previous.y - point.y, previous.x - point.x);
         for (double side : new double[]{1, -1}) {
-            Coordinate corner = SketchSite.move(point, heading + side * 1.15, site.m(56));
-            Coordinate returnPoint = SketchSite.move(previous, heading + side * 1.8, site.m(36));
+            Coordinate corner = SketchSite.move(point, heading + side * 1.15, site.m(68));
+            Coordinate returnPoint = SketchSite.move(previous, heading + side * 1.8, site.m(44));
             if (site.dry(point, corner) && site.dry(corner, returnPoint) && site.dry(returnPoint, previous)) {
                 if (place(approach, new Road(line(point, corner, returnPoint, previous), RoadClass.LOCAL, false))) {
                     return true;
