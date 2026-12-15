@@ -5,10 +5,16 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.locationtech.jts.geom.Coordinate;
+import org.locationtech.jts.geom.Envelope;
 import org.locationtech.jts.geom.Geometry;
+import org.locationtech.jts.geom.GeometryCollection;
 import org.locationtech.jts.geom.GeometryFactory;
 import org.locationtech.jts.geom.LineSegment;
 import org.locationtech.jts.geom.LineString;
+import org.locationtech.jts.geom.LinearRing;
+import org.locationtech.jts.geom.MultiLineString;
+import org.locationtech.jts.geom.MultiPoint;
+import org.locationtech.jts.geom.MultiPolygon;
 import org.locationtech.jts.geom.Polygon;
 import org.locationtech.jts.geom.prep.PreparedGeometry;
 import org.locationtech.jts.geom.prep.PreparedGeometryFactory;
@@ -22,6 +28,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -33,6 +40,7 @@ final class SketchSite {
 
     record District(String zone, Geometry area) {}
     record Bridge(String id, LineString axis, LineString span, Polygon first, Polygon second) {}
+    record BridgeSpec(String id, LineString axis, LineString span) {}
     record Shore(double angle, double distance, Coordinate nearest) {}
 
     final double radius;
@@ -65,89 +73,111 @@ final class SketchSite {
         var root = read(path);
         var json = new com.google.gson.Gson();
         Geometry footprint = polygonal(root.getAsJsonObject("land")).union(polygonal(root.getAsJsonObject("water")));
-        root.add("water", json.toJsonTree(SeededSite.area(works.water())));
-        root.add("land", json.toJsonTree(SeededSite.area(diff(footprint, works.water()))));
-        root.add("buffer", json.toJsonTree(SeededSite.area(works.water().buffer(root.get("shore_buffer").getAsDouble()))));
-        if (works.park() != null) {
-            root.add("parks", json.toJsonTree(List.of(SeededSite.area(works.park()))));
-        }
+        root.add("water", json.toJsonTree(geoArea(works.water())));
+        root.add("land", json.toJsonTree(geoArea(diff(footprint, works.water()))));
+        root.add("buffer", json.toJsonTree(geoArea(works.water().buffer(root.get("shore_buffer").getAsDouble()))));
+        if (works.park() != null) root.add("parks", json.toJsonTree(List.of(geoArea(works.park()))));
         for (JsonElement entry : root.getAsJsonArray("bridge_sites")) {
             var bridge = entry.getAsJsonObject();
-            var axis = line(coords(bridge.getAsJsonArray("coordinates")));
-            var spans = lines(intersection(axis, works.water()));
-            if (spans.size() != 1) {
-                throw new IllegalArgumentException(bridge.get("id").getAsString() + " no longer crosses one span");
-            }
-            bridge.add("span", json.toJsonTree(SeededSite.coordinates(spans.getFirst())));
+            var spans = lines(intersection(line(coords(bridge.getAsJsonArray("coordinates"))), works.water()));
+            if (spans.size() != 1) throw new IllegalArgumentException(bridge.get("id").getAsString() + " no longer crosses one span");
+            bridge.add("span", json.toJsonTree(geoCoords(spans.getFirst())));
         }
         return new SketchSite(root, true);
     }
 
     SketchSite(JsonObject root, boolean indexDryParcels) {
-        if (root.get("version").getAsInt() != 1) {
-            throw new IllegalArgumentException("Unsupported site format");
-        }
-        radius = root.get("radius").getAsDouble();
-        unitsPerMetre = 1 / root.get("metres_per_unit").getAsDouble();
-        riverWidth = root.get("river_width").getAsDouble();
-        water = polygonal(root.getAsJsonObject("water"));
+        if (root.get("version").getAsInt() != 1) throw new IllegalArgumentException("Unsupported site format");
+        this.radius = root.get("radius").getAsDouble();
+        this.unitsPerMetre = 1 / root.get("metres_per_unit").getAsDouble();
+        this.riverWidth = root.get("river_width").getAsDouble();
+        this.water = polygonal(root.getAsJsonObject("water"));
         Geometry land = polygonal(root.getAsJsonObject("land"));
         List<Geometry> parks = new ArrayList<>();
-        for (JsonElement p : root.getAsJsonArray("parks")) {
-            parks.add(polygonal(p.getAsJsonObject()));
-        }
-        park = UnaryUnionOp.union(parks, GEOMETRY);
+        for (JsonElement p : root.getAsJsonArray("parks")) parks.add(polygonal(p.getAsJsonObject()));
+        this.park = UnaryUnionOp.union(parks, GEOMETRY);
         Geometry shoreBuffer = polygonal(root.getAsJsonObject("buffer")).buffer(m(1), indexDryParcels ? 3 : 8);
-        // The extra metre absorbs snapping and rounding at the edge of the measured buffer.
         Geometry dry = diff(diff(land, shoreBuffer), park.buffer(m(0.1)));
-        parcels = polygons(dry).stream().sorted(Comparator.comparingDouble(Polygon::getArea).reversed()).toList();
+        this.parcels = polygons(dry).stream().sorted(Comparator.comparingDouble(Polygon::getArea).reversed()).toList();
         for (JsonElement entry : root.getAsJsonArray("districts")) {
             JsonObject row = entry.getAsJsonObject();
             String zone = row.get("band").getAsString();
             districts.put(zone, new District(zone, polygonal(row.getAsJsonObject("area"))));
         }
-        bridgeBudget = root.get("bridge_budget").getAsInt();
+        this.bridgeBudget = root.get("bridge_budget").getAsInt();
+        var specs = new ArrayList<BridgeSpec>();
         for (JsonElement entry : root.getAsJsonArray("bridge_sites")) {
             JsonObject row = entry.getAsJsonObject();
-            String id = row.get("id").getAsString();
-            LineString axis = line(coords(row.getAsJsonArray("coordinates")));
-            LineString span = line(coords(row.getAsJsonArray("span")));
-            double tolerance = m(0.01);
-            Geometry approaches = diff(axis, span.buffer(tolerance));
+            if (!row.get("road_class").getAsString().equals("arterial")) {
+                throw new IllegalArgumentException(row.get("id").getAsString() + " must be arterial");
+            }
+            specs.add(new BridgeSpec(row.get("id").getAsString(),
+                    line(coords(row.getAsJsonArray("coordinates"))), line(coords(row.getAsJsonArray("span")))));
+        }
+        this.safe = buildBridgesAndSafe(specs, indexDryParcels);
+        this.prepared = PreparedGeometryFactory.prepare(safe);
+        this.dryParcels = indexDryParcels ? polygons(safe).stream().map(PreparedGeometryFactory::prepare).toList() : null;
+        this.postwar = PreparedGeometryFactory.prepare(districts.get(POSTWAR).area());
+        LineString riverLine = line(coords(root.getAsJsonObject("river_centreline").getAsJsonArray("coordinates")));
+        this.river = new LengthIndexedLine(riverLine);
+        this.riverSegments = toSegments(riverLine);
+    }
+
+    SketchSite(double radius, double riverWidth, Geometry water, Geometry park, List<Polygon> parcels,
+               Map<String, Geometry> districtAreas, List<BridgeSpec> specs, int bridgeBudget, LineString riverLine) {
+        this.radius = radius;
+        this.unitsPerMetre = 1;
+        this.riverWidth = riverWidth;
+        this.water = water;
+        this.park = park;
+        this.parcels = parcels;
+        districtAreas.forEach((zone, area) -> districts.put(zone, new District(zone, area)));
+        this.bridgeBudget = bridgeBudget;
+        this.safe = buildBridgesAndSafe(specs, true);
+        this.prepared = PreparedGeometryFactory.prepare(safe);
+        this.dryParcels = polygons(safe).stream().map(PreparedGeometryFactory::prepare).toList();
+        this.postwar = PreparedGeometryFactory.prepare(districts.get(POSTWAR).area());
+        this.river = new LengthIndexedLine(riverLine);
+        this.riverSegments = toSegments(riverLine);
+    }
+
+    private static LineSegment[] toSegments(LineString riverLine) {
+        Coordinate[] pts = riverLine.getCoordinates();
+        var segs = new LineSegment[pts.length - 1];
+        for (int i = 0; i < segs.length; i++) segs[i] = new LineSegment(pts[i], pts[i + 1]);
+        return segs;
+    }
+
+    private Geometry buildBridgesAndSafe(List<BridgeSpec> specs, boolean indexDryParcels) {
+        double tolerance = m(0.01);
+        for (BridgeSpec spec : specs) {
             Geometry nearWater = water;
             if (indexDryParcels) {
-                var neighbourhood = new org.locationtech.jts.geom.Envelope(axis.getEnvelopeInternal());
-                neighbourhood.expandBy(m(2));
-                // Envelope clipping can return isolated contact points and lines
-                // alongside polygons. Only area contributes to a water crossing.
-                nearWater = GEOMETRY.createMultiPolygon(polygons(
-                        intersection(water, GEOMETRY.toGeometry(neighbourhood))).toArray(Polygon[]::new));
+                var env = new Envelope(spec.axis().getEnvelopeInternal());
+                env.expandBy(m(2));
+                nearWater = multiPolygon(intersection(water, GEOMETRY.toGeometry(env)));
             }
-            if (!row.get("road_class").getAsString().equals("arterial") || park.intersects(axis)
-                    || intersection(approaches, nearWater).getLength() > tolerance
-                    || !axis.buffer(tolerance).covers(span)
-                    || diff(span, nearWater.buffer(tolerance)).getLength() > tolerance) {
-                throw new IllegalArgumentException(id + " must cross only its designated water span and avoid the park");
+            Geometry approaches = diff(spec.axis(), spec.span().buffer(tolerance));
+            if (park.intersects(spec.axis()) || intersection(approaches, nearWater).getLength() > tolerance
+                    || !spec.axis().buffer(tolerance).covers(spec.span())
+                    || diff(spec.span(), nearWater.buffer(tolerance)).getLength() > tolerance) {
+                throw new IllegalArgumentException(spec.id() + " must cross only its designated water span and avoid the park");
             }
-            Polygon first = parcelAt(axis.getCoordinateN(0));
-            Polygon second = parcelAt(axis.getCoordinateN(axis.getNumPoints() - 1));
+            Polygon first = parcelAt(spec.axis().getCoordinateN(0));
+            Polygon second = parcelAt(spec.axis().getCoordinateN(spec.axis().getNumPoints() - 1));
             if (first == null || second == null) {
-                throw new IllegalArgumentException(id + " must connect two buildable approaches outside the shore buffer");
+                throw new IllegalArgumentException(spec.id() + " must connect two buildable approaches outside the shore buffer");
             }
-            bridges.add(new Bridge(id, axis, span, first, second));
+            bridges.add(new Bridge(spec.id(), spec.axis(), spec.span(), first, second));
         }
-        // Follow the fixed axes in either direction from the largest dry parcel.
         List<Polygon> serviceable = new ArrayList<>();
         serviceable.add(parcels.getFirst());
         int size;
         do {
             size = serviceable.size();
             for (Bridge bridge : bridges) {
-                boolean firstReachable = serviceable.contains(bridge.first());
-                boolean secondReachable = serviceable.contains(bridge.second());
-                if (firstReachable != secondReachable) {
-                    serviceable.add(firstReachable ? bridge.second() : bridge.first());
-                }
+                boolean a = serviceable.contains(bridge.first()), b = serviceable.contains(bridge.second());
+                if (a != b) serviceable.add(a ? bridge.second() : bridge.first());
             }
         } while (serviceable.size() != size);
         for (Bridge bridge : bridges) {
@@ -155,17 +185,7 @@ final class SketchSite {
                 throw new IllegalArgumentException(bridge.id() + " has an approach unreachable from the main land parcel");
             }
         }
-        safe = GEOMETRY.createMultiPolygon(serviceable.toArray(Polygon[]::new));
-        prepared = PreparedGeometryFactory.prepare(safe);
-        dryParcels = indexDryParcels ? serviceable.stream().map(PreparedGeometryFactory::prepare).toList() : null;
-        postwar = PreparedGeometryFactory.prepare(districts.get(POSTWAR).area());
-        LineString riverLine = line(coords(root.getAsJsonObject("river_centreline").getAsJsonArray("coordinates")));
-        river = new LengthIndexedLine(riverLine);
-        Coordinate[] pathPoints = riverLine.getCoordinates();
-        riverSegments = new LineSegment[pathPoints.length - 1];
-        for (int i = 0; i < riverSegments.length; i++) {
-            riverSegments[i] = new LineSegment(pathPoints[i], pathPoints[i+1]);
-        }
+        return GEOMETRY.createMultiPolygon(serviceable.toArray(Polygon[]::new));
     }
 
     double m(double metres) {
@@ -282,49 +302,55 @@ final class SketchSite {
     }
 
     private static Geometry homogeneous(Geometry g) {
-        if (g.isEmpty() || !(g instanceof org.locationtech.jts.geom.GeometryCollection)
-                || g instanceof org.locationtech.jts.geom.MultiPolygon
-                || g instanceof org.locationtech.jts.geom.MultiLineString
-                || g instanceof org.locationtech.jts.geom.MultiPoint) {
-            return g;
-        }
+        if (g.isEmpty() || !(g instanceof GeometryCollection) || g instanceof MultiPolygon
+                || g instanceof MultiLineString || g instanceof MultiPoint) return g;
         List<Polygon> polys = polygons(g);
-        if (!polys.isEmpty()) {
-            return GEOMETRY.createMultiPolygon(polys.toArray(Polygon[]::new));
-        }
+        if (!polys.isEmpty()) return GEOMETRY.createMultiPolygon(polys.toArray(Polygon[]::new));
         List<LineString> lines = lines(g);
-        if (!lines.isEmpty()) {
-            return GEOMETRY.createMultiLineString(lines.toArray(LineString[]::new));
-        }
-        return GEOMETRY.createPolygon();
+        return lines.isEmpty() ? GEOMETRY.createPolygon() : GEOMETRY.createMultiLineString(lines.toArray(LineString[]::new));
     }
 
-    static List<LineString> lines(Geometry g) {
-        return parts(g, LineString.class);
+    static Geometry multiPolygon(Geometry g) {
+        return GEOMETRY.createMultiPolygon(polygons(g).toArray(Polygon[]::new));
     }
 
-    static List<Polygon> polygons(Geometry g) {
-        return parts(g, Polygon.class);
+    static Polygon box(double x, double z, double right, double bottom) {
+        return (Polygon) GEOMETRY.toGeometry(new Envelope(x, right, z, bottom));
     }
+
+    static List<LineString> lines(Geometry g) { return parts(g, LineString.class); }
+    static List<Polygon> polygons(Geometry g) { return parts(g, Polygon.class); }
 
     private static <T extends Geometry> List<T> parts(Geometry source, Class<T> type) {
         List<T> result = new ArrayList<>();
-        if (type.isInstance(source) && !source.isEmpty()) {
-            result.add(type.cast(source));
-        } else if (source instanceof org.locationtech.jts.geom.GeometryCollection) {
-            for (int i = 0; i < source.getNumGeometries(); i++) {
-                result.addAll(parts(source.getGeometryN(i), type));
-            }
+        if (type.isInstance(source) && !source.isEmpty()) result.add(type.cast(source));
+        else if (source instanceof GeometryCollection) {
+            for (int i = 0; i < source.getNumGeometries(); i++) result.addAll(parts(source.getGeometryN(i), type));
         }
         return result;
     }
 
-    static LineString line(Coordinate... coordinates) {
-        return GEOMETRY.createLineString(coordinates);
-    }
+    static LineString line(Coordinate... coordinates) { return GEOMETRY.createLineString(coordinates); }
 
     static Coordinate move(Coordinate p, double angle, double distance) {
         return new Coordinate(p.x + Math.cos(angle) * distance, p.y + Math.sin(angle) * distance);
+    }
+
+    static Coordinate toward(Coordinate from, Coordinate to, double distance) {
+        return move(from, Math.atan2(to.y - from.y, to.x - from.x), distance);
+    }
+
+    static Map<String, Object> geoArea(Geometry shape) {
+        return Map.of("type", "MultiPolygon", "coordinates", polygons(shape).stream().map(polygon -> {
+            var rings = new ArrayList<double[][]>();
+            rings.add(geoCoords(polygon.getExteriorRing()));
+            for (int i = 0; i < polygon.getNumInteriorRing(); i++) rings.add(geoCoords(polygon.getInteriorRingN(i)));
+            return rings;
+        }).toList());
+    }
+
+    static double[][] geoCoords(LineString line) {
+        return Arrays.stream(line.getCoordinates()).map(p -> new double[]{p.x, p.y}).toArray(double[][]::new);
     }
 
     private static Coordinate[] coords(JsonArray values) {
@@ -342,16 +368,12 @@ final class SketchSite {
             case "MultiPolygon" -> {
                 var coords = obj.getAsJsonArray("coordinates");
                 Polygon[] polygons = new Polygon[coords.size()];
-                for (int i = 0; i < coords.size(); i++) {
-                    polygons[i] = polygon(coords.get(i).getAsJsonArray());
-                }
+                for (int i = 0; i < coords.size(); i++) polygons[i] = polygon(coords.get(i).getAsJsonArray());
                 yield GEOMETRY.createMultiPolygon(polygons);
             }
             case "GeometryCollection" -> {
                 List<Polygon> polygons = new ArrayList<>();
-                for (JsonElement element : obj.getAsJsonArray("geometries")) {
-                    polygons.addAll(polygons(polygonal(element.getAsJsonObject())));
-                }
+                for (JsonElement e : obj.getAsJsonArray("geometries")) polygons.addAll(polygons(polygonal(e.getAsJsonObject())));
                 yield GEOMETRY.createMultiPolygon(polygons.toArray(Polygon[]::new));
             }
             default -> GEOMETRY.createMultiPolygon();
@@ -359,10 +381,8 @@ final class SketchSite {
     }
 
     private static Polygon polygon(JsonArray rings) {
-        var holes = new org.locationtech.jts.geom.LinearRing[rings.size() - 1];
-        for (int i = 0; i < holes.length; i++) {
-            holes[i] = GEOMETRY.createLinearRing(coords(rings.get(i+1).getAsJsonArray()));
-        }
+        var holes = new LinearRing[rings.size() - 1];
+        for (int i = 0; i < holes.length; i++) holes[i] = GEOMETRY.createLinearRing(coords(rings.get(i + 1).getAsJsonArray()));
         return GEOMETRY.createPolygon(GEOMETRY.createLinearRing(coords(rings.get(0).getAsJsonArray())), holes);
     }
 }

@@ -134,39 +134,28 @@ final class CoverageStreets {
     private boolean connect(Coordinate point, boolean route) {
         double reach = site.m(560);
         List<Tie> nearby = nearby(point, reach);
-        if (placement != null) {
-            return connectFitted(point, nearby, reach) || route && pocket(point, nearby);
-        }
+        if (placement != null) return connectFitted(point, nearby, reach) || route && pocket(point, nearby);
         Coordinate first = null;
         double heading = 0;
         for (int i = 0; i < Math.min(nearby.size(), 14); i++) {
             Tie tie = nearby.get(i);
             for (double offset : new double[]{0, site.m(52), -site.m(52)}) {
                 Coordinate end = offset == 0 ? tie.point : tie.street.linear.extractPoint(tie.station + offset);
-                if (end.distance(point) > reach) {
-                    continue;
-                }
+                if (end.distance(point) > reach) continue;
                 double direction = Math.atan2(end.y - point.y, end.x - point.x);
                 if (first == null) {
-                    if (site.dry(point, end)) {
-                        first = end;
-                        heading = direction;
-                    }
+                    if (site.dry(point, end)) { first = end; heading = direction; }
                 } else if (Math.abs(Math.IEEEremainder(direction - heading, 2 * Math.PI)) >= .68
-                        && first.distance(end) >= site.m(74) && site.dry(point, end)) {
-                    if (place(new Road(line(first, point, end), RoadClass.LOCAL, false))) return true;
+                        && first.distance(end) >= site.m(74) && site.dry(point, end)
+                        && place(new Road(line(first, point, end), RoadClass.LOCAL, false))) {
+                    return true;
                 }
             }
         }
-        if (first == null) {
-            return route && pocket(point, nearby);
-        }
-        if (site.postwar(point) && first.distance(point) <= site.m(240)) {
+        if (first != null && site.postwar(point) && first.distance(point) <= site.m(240)) {
             Coordinate mid = SketchSite.move(first, heading + Math.PI + .18, first.distance(point) * .51);
-            var path = line(first, mid, point);
-            if (site.dry(first, mid) && site.dry(mid, point)) {
-                if (place(new Road(path, RoadClass.LOCAL, false))) return true;
-            }
+            if (site.dry(first, mid) && site.dry(mid, point)
+                    && place(new Road(line(first, mid, point), RoadClass.LOCAL, false))) return true;
         }
         return route && pocket(point, nearby);
     }

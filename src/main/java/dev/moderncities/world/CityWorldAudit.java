@@ -92,29 +92,17 @@ public final class CityWorldAudit {
         int reach = layout.extent() + 16;
         var chunks = new ArrayList<ChunkPos>();
         for (int z = Math.floorDiv(layout.z() - reach, 16); z <= Math.floorDiv(layout.z() + reach, 16); z++) {
-            for (int x = Math.floorDiv(layout.x() - reach, 16); x <= Math.floorDiv(layout.x() + reach, 16); x++) {
-                chunks.add(new ChunkPos(x, z));
-            }
+            for (int x = Math.floorDiv(layout.x() - reach, 16); x <= Math.floorDiv(layout.x() + reach, 16); x++) chunks.add(new ChunkPos(x, z));
         }
         if (window != null) {
             String[] bounds = window.split(",");
-            if (bounds.length != 3) {
-                throw new IllegalArgumentException("Audit window needs world X,Z and a block radius");
-            }
-            int x = Integer.parseInt(bounds[0]);
-            int z = Integer.parseInt(bounds[1]);
-            int radius = Integer.parseInt(bounds[2]);
-            if (radius < 16 || radius > layout.extent() || sampleRim) {
-                throw new IllegalArgumentException("Invalid audit window");
-            }
-            chunks.removeIf(chunk -> chunk.getMaxBlockX() < x - radius || chunk.getMinBlockX() > x + radius
-                    || chunk.getMaxBlockZ() < z - radius || chunk.getMinBlockZ() > z + radius);
-            if (chunks.isEmpty()) {
-                throw new IllegalArgumentException("Audit window misses the city");
-            }
-        } else if (sampleRim) {
-            chunks = rimSample(chunks);
-        }
+            if (bounds.length != 3) throw new IllegalArgumentException("Audit window needs world X,Z and a block radius");
+            int x = Integer.parseInt(bounds[0]), z = Integer.parseInt(bounds[1]), radius = Integer.parseInt(bounds[2]);
+            if (radius < 16 || radius > layout.extent() || sampleRim) throw new IllegalArgumentException("Invalid audit window");
+            chunks.removeIf(c -> c.getMaxBlockX() < x - radius || c.getMinBlockX() > x + radius
+                    || c.getMaxBlockZ() < z - radius || c.getMinBlockZ() > z + radius);
+            if (chunks.isEmpty()) throw new IllegalArgumentException("Audit window misses the city");
+        } else if (sampleRim) chunks = rimSample(chunks);
         inspectionOrder = List.copyOf(chunks);
         switch (order) {
             case "forward" -> {}
@@ -126,20 +114,12 @@ public final class CityWorldAudit {
         var loader = (ServerChunkCacheInvoker) level.getChunkSource();
         for (int offset = 0; offset < requested; offset += chunkBatch) {
             var batch = chunks.subList(offset, Math.min(requested, offset + chunkBatch));
-            var futures = new ArrayList<CompletableFuture<ChunkResult<ChunkAccess>>>(batch.size());
-            for (ChunkPos chunk : batch) {
-                futures.add(loader.moderncities$requestChunk(chunk.x(), chunk.z(), ChunkStatus.FULL, true));
-            }
-            var loaded = CompletableFuture.allOf(futures.toArray(CompletableFuture<?>[]::new));
-            server.managedBlock(loaded::isDone);
+            var futures = batch.stream().map(c -> loader.moderncities$requestChunk(c.x(), c.z(), ChunkStatus.FULL, true)).toList();
+            server.managedBlock(CompletableFuture.allOf(futures.toArray(CompletableFuture<?>[]::new))::isDone);
             for (int i = 0; i < batch.size(); i++) {
                 ChunkPos chunk = batch.get(i);
-                if (!futures.get(i).join().isSuccess()) {
-                    throw new IllegalStateException("Chunk generation did not complete at " + chunk);
-                }
-                if (level.setChunkForced(chunk.x(), chunk.z(), true)) {
-                    forced.add(chunk);
-                }
+                if (!futures.get(i).join().isSuccess()) throw new IllegalStateException("Chunk generation did not complete at " + chunk);
+                if (level.setChunkForced(chunk.x(), chunk.z(), true)) forced.add(chunk);
             }
         }
         generationNanos = System.nanoTime() - started;
@@ -147,34 +127,18 @@ public final class CityWorldAudit {
     }
 
     private ArrayList<ChunkPos> rimSample(List<ChunkPos> bounds) {
-        var sample = new TreeSet<ChunkPos>(Comparator.comparingInt(ChunkPos::z)
-                .thenComparingInt(ChunkPos::x));
+        var sample = new TreeSet<ChunkPos>(Comparator.comparingInt(ChunkPos::z).thenComparingInt(ChunkPos::x));
         for (ChunkPos chunk : bounds) {
-            if (!layout.intersectsChunk(chunk.x(), chunk.z())) {
-                continue;
-            }
-            if (Math.floorMod(chunk.x(), 16) == 0 && Math.floorMod(chunk.z(), 16) == 0) {
-                sample.add(chunk);
-            }
-            if (layout.inside(chunk.getMinBlockX(), chunk.getMinBlockZ())
-                    && layout.inside(chunk.getMinBlockX(), chunk.getMaxBlockZ())
-                    && layout.inside(chunk.getMaxBlockX(), chunk.getMinBlockZ())
-                    && layout.inside(chunk.getMaxBlockX(), chunk.getMaxBlockZ())) {
-                continue;
-            }
-            // Include every horizontal transition into the shaped area, plus its adjacent vanilla chunk.
+            if (!layout.intersectsChunk(chunk.x(), chunk.z())) continue;
+            if (Math.floorMod(chunk.x(), 16) == 0 && Math.floorMod(chunk.z(), 16) == 0) sample.add(chunk);
+            if (layout.inside(chunk.getMinBlockX(), chunk.getMinBlockZ()) && layout.inside(chunk.getMinBlockX(), chunk.getMaxBlockZ())
+                    && layout.inside(chunk.getMaxBlockX(), chunk.getMinBlockZ()) && layout.inside(chunk.getMaxBlockX(), chunk.getMaxBlockZ())) continue;
             for (int z = chunk.getMinBlockZ(); z <= chunk.getMaxBlockZ(); z++) {
                 for (int x = chunk.getMinBlockX(); x <= chunk.getMaxBlockX(); x++) {
-                    if (!layout.touches(x, z)) {
-                        continue;
-                    }
-                    for (var direction : Direction.Plane.HORIZONTAL) {
-                        int nx = x + direction.getStepX();
-                        int nz = z + direction.getStepZ();
-                        if (!layout.touches(nx, nz)) {
-                            sample.add(chunk);
-                            sample.add(new ChunkPos(nx >> 4, nz >> 4));
-                        }
+                    if (!layout.touches(x, z)) continue;
+                    for (var dir : Direction.Plane.HORIZONTAL) {
+                        int nx = x + dir.getStepX(), nz = z + dir.getStepZ();
+                        if (!layout.touches(nx, nz)) { sample.add(chunk); sample.add(new ChunkPos(nx >> 4, nz >> 4)); }
                     }
                 }
             }
@@ -184,13 +148,10 @@ public final class CityWorldAudit {
 
     private void tick(MinecraftServer server) {
         int elapsed = server.getTickCount() - startedTick;
-        if (layout == null || complete || elapsed < 20) {
-            return;
-        }
+        if (layout == null || complete || elapsed < 20) return;
         ServerLevel level = server.overworld();
         if (elapsed == 20 && vanillaLayout == null) {
-            int columns = scheduleWater(level);
-            System.out.println("City audit scheduled water updates in " + columns + " columns");
+            System.out.println("City audit scheduled water updates in " + scheduleWater(level) + " columns");
         }
         if (elapsed >= 20 + SETTLE_TICKS) {
             complete = true;
@@ -201,9 +162,7 @@ public final class CityWorldAudit {
             } finally {
                 level.getGameRules().set(GameRules.RANDOM_TICK_SPEED, randomTickSpeed, server);
                 level.getGameRules().set(GameRules.MOB_GRIEFING, mobGriefing, server);
-                for (ChunkPos chunk : forced) {
-                    level.setChunkForced(chunk.x(), chunk.z(), false);
-                }
+                forced.forEach(c -> level.setChunkForced(c.x(), c.z(), false));
                 server.halt(false);
             }
         }
@@ -214,35 +173,25 @@ public final class CityWorldAudit {
         int count = 0;
         if (!sampled()) {
             for (int z = layout.z() - layout.extent(); z <= layout.z() + layout.extent(); z++) {
-                for (int x = layout.x() - layout.extent(); x <= layout.x() + layout.extent(); x++) {
-                    count += scheduleWaterAt(level, position, x, z);
-                }
+                for (int x = layout.x() - layout.extent(); x <= layout.x() + layout.extent(); x++) count += scheduleWaterAt(level, position, x, z);
             }
             return count;
         }
         for (ChunkPos chunk : inspectionOrder) {
             for (int z = chunk.getMinBlockZ(); z <= chunk.getMaxBlockZ(); z++) {
-                for (int x = chunk.getMinBlockX(); x <= chunk.getMaxBlockX(); x++) {
-                    count += scheduleWaterAt(level, position, x, z);
-                }
+                for (int x = chunk.getMinBlockX(); x <= chunk.getMaxBlockX(); x++) count += scheduleWaterAt(level, position, x, z);
             }
         }
         return count;
     }
 
-    private boolean sampled() {
-        return sampleRim || window != null;
-    }
+    private boolean sampled() { return sampleRim || window != null; }
 
     private int scheduleWaterAt(ServerLevel level, BlockPos.MutableBlockPos position, int x, int z) {
         int water = layout.water(x, z);
-        if (water == CityLayout.DRY || (!layout.inside(x, z) && !layout.builtWater(x, z))) {
-            return 0;
-        }
+        if (water == CityLayout.DRY || (!layout.inside(x, z) && !layout.builtWater(x, z))) return 0;
         position.set(x, water, z);
-        if (!level.getFluidState(position).is(FluidTags.WATER)) {
-            return 0;
-        }
+        if (!level.getFluidState(position).is(FluidTags.WATER)) return 0;
         check("water chunks ticking", level.shouldTickBlocksAt(ChunkPos.pack(position)), position);
         level.scheduleTick(position.immutable(), Fluids.WATER, 1);
         return 1;
@@ -583,9 +532,9 @@ public final class CityWorldAudit {
                 .append(", centre ").append(layout.x()).append(' ').append(layout.z()).append('\n');
         appendViews(report, new Views(spawn, slope, bridge, waterfront, blend));
         inspectStructureSearches(level, spawn, report);
-        report.append("Blend maximum width ").append(layout.extent() - layout.radius()).append(" blocks\n");
-        report.append("Perched pools lowered ").append(layout.loweredPools()).append('\n');
-        report.append("Blend plan conflicts ").append(layout.blendConflicts()).append('\n');
+        report.append(String.format(java.util.Locale.ROOT,
+                "Blend maximum width %d blocks%nPerched pools lowered %d%nBlend plan conflicts %d%n",
+                layout.extent() - layout.radius(), layout.loweredPools(), layout.blendConflicts()));
         var maxima = layout.gradeMaxima();
         if (maxima != null) {
             String[] kinds = {"local", "collector", "arterial", "junction"};
@@ -596,26 +545,28 @@ public final class CityWorldAudit {
             }
         }
         CityWorld.appendRemoved(level, report);
-        report.append("Surveyed ").append(columns).append(" city columns, ").append(paved)
-                .append(" paved columns, ").append(wet).append(" wet columns and ").append(blendPairs)
-                .append(" blend pairs after ").append(SETTLE_TICKS).append(" fluid ticks\n");
-        report.append("Maximum adjacent rise in dry blend ").append(maxBlendRise).append(" blocks\n");
-        report.append("Street floor elevations ").append(minStreet / 2.0).append(" to ")
-                .append(maxStreet / 2.0).append("\n");
-        report.append("Dressing columns: ").append(marked).append(" painted, ").append(rails)
-                .append(" parapet, ").append(planted).append(" rooted trees\n");
-        report.append("Largest bridge rise above water ").append(maxBridgeClearance).append(" blocks\n");
-        report.append("Most full blocks of open clearance beneath bridge deck ").append(maxAirBelowDeck).append('\n');
-        report.append("Largest immediate city bank rise above water ").append(maxBankRise).append(" blocks\n");
-        report.append("Layout SHA-256 ").append(layout.sha256()).append('\n');
-        report.append("City blocks SHA-256 ").append(HexFormat.of().formatHex(cityBlocks.digest())).append('\n');
-        report.append("Dry blend grade SHA-256 ").append(HexFormat.of().formatHex(blendSurface.digest())).append('\n');
-        report.append("All blend blocks SHA-256 ").append(HexFormat.of().formatHex(blendBlocks.digest())).append('\n');
-        report.append("Eight-block exterior SHA-256 ").append(HexFormat.of().formatHex(exterior.digest())).append('\n');
         report.append(String.format(java.util.Locale.ROOT,
-                "Generated %d chunks with batches of %d (%s) in %.3fs%n",
-                requested, chunkBatch, order, generationNanos / 1e9));
-        report.append(String.format(java.util.Locale.ROOT, "Audit from server ready %.3fs%n", (System.nanoTime() - started) / 1e9));
+                """
+                Surveyed %d city columns, %d paved columns, %d wet columns and %d blend pairs after %d fluid ticks
+                Maximum adjacent rise in dry blend %d blocks
+                Street floor elevations %.1f to %.1f
+                Dressing columns: %d painted, %d parapet, %d rooted trees
+                Largest bridge rise above water %.1f blocks
+                Most full blocks of open clearance beneath bridge deck %d
+                Largest immediate city bank rise above water %d blocks
+                Layout SHA-256 %s
+                City blocks SHA-256 %s
+                Dry blend grade SHA-256 %s
+                All blend blocks SHA-256 %s
+                Eight-block exterior SHA-256 %s
+                Generated %d chunks with batches of %d (%s) in %.3fs
+                Audit from server ready %.3fs
+                """,
+                columns, paved, wet, blendPairs, SETTLE_TICKS, maxBlendRise, minStreet / 2.0, maxStreet / 2.0,
+                marked, rails, planted, maxBridgeClearance, maxAirBelowDeck, maxBankRise,
+                layout.sha256(), HexFormat.of().formatHex(cityBlocks.digest()), HexFormat.of().formatHex(blendSurface.digest()),
+                HexFormat.of().formatHex(blendBlocks.digest()), HexFormat.of().formatHex(exterior.digest()),
+                requested, chunkBatch, order, generationNanos / 1e9, (System.nanoTime() - started) / 1e9));
         appendChecks(report);
         return report.toString();
     }

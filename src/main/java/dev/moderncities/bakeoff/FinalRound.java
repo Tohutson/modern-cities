@@ -144,25 +144,16 @@ final class FinalRound {
         var points = new ArrayList<Coordinate>();
         int n = ring.getNumPoints() - 1;
         for (int i = 0; i < n; i++) {
-            Coordinate last = ring.getCoordinateN((i + n - 1) % n);
-            Coordinate at = ring.getCoordinateN(i);
-            Coordinate next = ring.getCoordinateN((i + 1) % n);
-            Coordinate first = toward(at, last, Math.min(maxTrim, at.distance(last)*.3));
-            Coordinate end = toward(at, next, Math.min(maxTrim, at.distance(next)*.3));
+            Coordinate last = ring.getCoordinateN((i + n - 1) % n), at = ring.getCoordinateN(i), next = ring.getCoordinateN((i + 1) % n);
+            Coordinate first = toward(at, last, Math.min(maxTrim, at.distance(last) * .3));
+            Coordinate end = toward(at, next, Math.min(maxTrim, at.distance(next) * .3));
             for (int j = 0; j <= 4; j++) {
-                double t = j / 4.0;
-                double a = (1 - t) * (1 - t);
-                double b = 2 * t * (1 - t);
-                double c = t * t;
+                double t = j / 4.0, a = (1 - t) * (1 - t), b = 2 * t * (1 - t), c = t * t;
                 points.add(new Coordinate(a * first.x + b * at.x + c * end.x, a * first.y + b * at.y + c * end.y));
             }
         }
         points.add(points.getFirst());
         return line(points.toArray(Coordinate[]::new));
-    }
-
-    private static Coordinate toward(Coordinate from, Coordinate to, double distance) {
-        return move(from, Math.atan2(to.y-from.y, to.x-from.x), distance);
     }
 
     static List<Road> fillGaps(SketchSite site, List<Road> connected) {

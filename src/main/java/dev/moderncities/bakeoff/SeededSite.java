@@ -72,7 +72,7 @@ final class SeededSite {
                         col * STEP - STEP / 2., row * STEP + STEP / 2.));
             }
         }
-        Geometry nativeWater = areaIntersection(footprint, UnaryUnionOp.union(runs, GEOMETRY));
+        Geometry nativeWater = multiPolygon(intersection(footprint, UnaryUnionOp.union(runs, GEOMETRY)));
         double width = 9 + radius * .023;
         var random = new SplittableRandom(seed);
         double bearing = random.nextDouble(Math.TAU);
@@ -86,77 +86,68 @@ final class SeededSite {
             if (distance < radius * .48 || distance > radius * .90) continue;
             double score = Math.abs(distance - radius * .76)
                     + radius * .12 * (1 - Math.cos(Math.atan2(point.y, point.x) - bearing));
-            if (score < preference) {
-                mouth = point;
-                preference = score;
-            }
+            if (score < preference) { mouth = point; preference = score; }
         }
         boolean joinsVanilla = mouth != null;
         if (mouth == null) mouth = move(origin, bearing, radius * .67);
         bearing = Math.atan2(mouth.y, mouth.x);
         Coordinate head = move(origin, bearing + Math.PI, radius * .68);
         double bend = radius * (random.nextBoolean() ? .12 : -.12);
-        var points = new ArrayList<Coordinate>();
+        var points = new Coordinate[25];
         for (int i = 0; i <= 24; i++) {
             double t = i / 24.0;
             var point = new Coordinate(Math.fma(mouth.x - head.x, t, head.x), Math.fma(mouth.y - head.y, t, head.y));
-            points.add(move(point, bearing + Math.PI / 2, bend * Math.sin(Math.TAU * t)));
+            points[i] = move(point, bearing + Math.PI / 2, bend * Math.sin(Math.TAU * t));
         }
-        LineString river = line(points.toArray(Coordinate[]::new));
+        LineString river = line(points);
         Geometry channel = river.buffer(width / 2, 6);
         Geometry lake = joinsVanilla ? GEOMETRY.createPolygon() : GEOMETRY.createPoint(mouth).buffer(width * 2.1, 16);
-        Geometry water = areaIntersection(footprint, UnaryUnionOp.union(List.of(nativeWater, channel, lake)));
+        Geometry water = multiPolygon(intersection(footprint, UnaryUnionOp.union(List.of(nativeWater, channel, lake))));
         Geometry upper = GEOMETRY.createPolygon(), weir = GEOMETRY.createPolygon();
         // Raise the upstream reach only if its entire perimeter, apart from the crest,
         // has a dry shoulder. The two-block-wide solid crest separates source levels.
         if (joinsVanilla) {
             var reach = new LengthIndexedLine(river);
             for (double fraction : new double[]{.64, .58, .52, .46}) {
-                double at = reach.getEndIndex() * fraction;
-                Geometry upstream = ((LineString) reach.extractLine(0, at)).buffer(width / 2, 6);
+                Geometry upstream = ((LineString) reach.extractLine(0, reach.getEndIndex() * fraction)).buffer(width / 2, 6);
                 if (upstream.isWithinDistance(nativeWater, 8)) continue;
-                Geometry transition = areaDifference(areaIntersection(upstream.buffer(4), channel), upstream);
+                Geometry transition = multiPolygon(diff(multiPolygon(intersection(upstream.buffer(4), channel)), upstream));
                 if (transition.getArea() < width * 2) continue;
                 upper = upstream;
                 weir = transition;
-                water = areaDifference(water, weir);
+                water = multiPolygon(diff(water, weir));
                 break;
             }
         }
-        Geometry land = areaDifference(footprint, water);
+        Geometry land = multiPolygon(diff(footprint, water));
         // The widened shore apron keeps road shoulders and bridge approaches on dry land.
         Geometry shoreBuffer = water.buffer(BUFFER, 3);
         double scale = radius / 2000.0;
-        Geometry park = areaIntersection(land, areaDifference(box(-400 * scale, 340 * scale, 1000 * scale, 1040 * scale), shoreBuffer));
-        Geometry dry = areaDifference(areaDifference(land, shoreBuffer.buffer(1, 3)), park.buffer(.1));
+        Geometry park = multiPolygon(intersection(land, multiPolygon(diff(box(-400 * scale, 340 * scale, 1000 * scale, 1040 * scale), shoreBuffer))));
+        Geometry dry = multiPolygon(diff(multiPolygon(diff(land, shoreBuffer.buffer(1, 3))), park.buffer(.1)));
         List<Polygon> parcels = polygons(dry).stream().sorted(Comparator.comparingDouble(Polygon::getArea).reversed()).toList();
         var crossings = crossings(river, water, park, weir, parcels, width);
-        var reachable = new ArrayList<Polygon>();
-        reachable.add(parcels.getFirst());
+        var reachable = new ArrayList<Polygon>(List.of(parcels.getFirst()));
         var selected = new ArrayList<Crossing>();
         for (Crossing crossing : crossings) {
             boolean a = reachable.contains(crossing.a()), b = reachable.contains(crossing.b());
             if ((!a && !b) || selected.stream().anyMatch(other -> other.centre().distance(crossing.centre()) < BRIDGE_SPACING)) continue;
-            // A crossing within one land parcel is still useful across a long river bend.
             selected.add(crossing);
             if (a != b) reachable.add(a ? crossing.b() : crossing.a());
             if (selected.size() == 3) break;
         }
         var groundCrossings = List.copyOf(selected);
         double substantial = footprint.getArea() * .005;
-        var channelCrossings = channelCrossings(nativeWater, water, park, weir, parcels);
-        selected = selectCrossings(crossings, channelCrossings, parcels, substantial);
+        selected = selectCrossings(crossings, channelCrossings(nativeWater, water, park, weir, parcels), parcels, substantial);
         reachable.clear();
         reachable.add(parcels.getFirst());
-        for (Crossing crossing : selected) {
-            reachable.add(reachable.contains(crossing.a()) ? crossing.b() : crossing.a());
-        }
+        for (Crossing crossing : selected) reachable.add(reachable.contains(crossing.a()) ? crossing.b() : crossing.a());
         Geometry natural = UnaryUnionOp.union(parcels.stream().filter(p -> !reachable.contains(p)).toList(), GEOMETRY);
-        Geometry core = areaIntersection(land, areaDifference(box(-580 * scale, -640 * scale, 645 * scale, 310 * scale), park));
-        Geometry strip = areaIntersection(land, areaDifference(areaDifference(box(-1210 * scale, -275 * scale, 1290 * scale, 525 * scale), park), core));
-        Geometry residential = areaDifference(areaDifference(areaDifference(land, park), core), strip);
-        Geometry prewar = areaIntersection(residential, box(-radius, -radius, radius, 400 * scale));
-        Geometry postwar = areaDifference(residential, prewar);
+        Geometry core = multiPolygon(intersection(land, multiPolygon(diff(box(-580 * scale, -640 * scale, 645 * scale, 310 * scale), park))));
+        Geometry strip = multiPolygon(intersection(land, multiPolygon(diff(multiPolygon(diff(box(-1210 * scale, -275 * scale, 1290 * scale, 525 * scale), park)), core))));
+        Geometry residential = multiPolygon(diff(multiPolygon(diff(multiPolygon(diff(land, park)), core)), strip));
+        Geometry prewar = multiPolygon(intersection(residential, box(-radius, -radius, radius, 400 * scale)));
+        Geometry postwar = multiPolygon(diff(residential, prewar));
         var districts = new LinkedHashMap<String, Geometry>();
         districts.put(DENSE, core);
         districts.put(RETAIL, strip);
@@ -170,27 +161,35 @@ final class SeededSite {
         root.addProperty("river_width", width);
         root.addProperty("shore_buffer", BUFFER);
         root.addProperty("joins_vanilla", joinsVanilla);
-        root.addProperty("bridge_budget", groundCrossings.size());
-        root.add("world_origin_xz", JSON.toJsonTree(new int[]{site.x(), site.z()}));
-        root.add("water", JSON.toJsonTree(area(water)));
-        root.add("native_water", JSON.toJsonTree(area(nativeWater)));
-        root.add("upper_water", JSON.toJsonTree(area(upper)));
-        root.add("weir", JSON.toJsonTree(area(weir)));
-        root.add("natural", JSON.toJsonTree(area(natural)));
-        root.add("land", JSON.toJsonTree(area(land)));
-        root.add("buffer", JSON.toJsonTree(area(shoreBuffer)));
-        root.add("parks", JSON.toJsonTree(List.of(area(park))));
-        root.add("districts", JSON.toJsonTree(districts.entrySet().stream()
-                .map(entry -> Map.of("band", entry.getKey(), "area", area(entry.getValue()))).toList()));
-        root.add("bridge_sites", JSON.toJsonTree(bridgeRows(groundCrossings)));
-        root.add("river_centreline", JSON.toJsonTree(Map.of("type", "LineString", "coordinates", coordinates(river))));
-        var groundGeometry = new SketchSite(root, true);
         root.addProperty("bridge_budget", selected.size());
+        root.add("world_origin_xz", JSON.toJsonTree(new int[]{site.x(), site.z()}));
+        root.add("water", JSON.toJsonTree(geoArea(water)));
+        root.add("native_water", JSON.toJsonTree(geoArea(nativeWater)));
+        root.add("upper_water", JSON.toJsonTree(geoArea(upper)));
+        root.add("weir", JSON.toJsonTree(geoArea(weir)));
+        root.add("natural", JSON.toJsonTree(geoArea(natural)));
+        root.add("land", JSON.toJsonTree(geoArea(land)));
+        root.add("buffer", JSON.toJsonTree(geoArea(shoreBuffer)));
+        root.add("parks", JSON.toJsonTree(List.of(geoArea(park))));
+        root.add("districts", JSON.toJsonTree(districts.entrySet().stream()
+                .map(e -> Map.of("band", e.getKey(), "area", geoArea(e.getValue()))).toList()));
         root.add("bridge_sites", JSON.toJsonTree(bridgeRows(selected)));
+        root.add("river_centreline", JSON.toJsonTree(Map.of("type", "LineString", "coordinates", geoCoords(river))));
+        var groundGeometry = new SketchSite(radius, width, water, park, parcels, districts,
+                bridgeSpecs(groundCrossings), groundCrossings.size(), river);
+        var geometry = new SketchSite(radius, width, water, park, parcels, districts,
+                bridgeSpecs(selected), selected.size(), river);
         var works = new PreviewWaterworks(water, upper, weir, natural, park, 64, List.of(), List.of(),
                 weir.isEmpty() ? null : new IndexedPointInAreaLocator(weir));
-        var geometry = new SketchSite(root, true);
         return new Inputs(geometry, groundGeometry, works, root, sampled - start, System.nanoTime() - sampled);
+    }
+
+    private static List<SketchSite.BridgeSpec> bridgeSpecs(List<Crossing> selected) {
+        var specs = new ArrayList<SketchSite.BridgeSpec>(selected.size());
+        for (int i = 0; i < selected.size(); i++) {
+            specs.add(new SketchSite.BridgeSpec("arterial-" + (i + 1), selected.get(i).axis(), selected.get(i).span()));
+        }
+        return specs;
     }
 
     private static ArrayList<Crossing> selectCrossings(List<Crossing> riverCrossings, List<Crossing> channelCrossings,
@@ -300,7 +299,7 @@ final class SeededSite {
         List<Map<String, Object>> bridges = new ArrayList<>();
         for (Crossing crossing : selected) {
             bridges.add(Map.of("id", "arterial-" + (bridges.size() + 1), "road_class", "arterial",
-                    "coordinates", coordinates(crossing.axis()), "span", coordinates(crossing.span())));
+                    "coordinates", geoCoords(crossing.axis()), "span", geoCoords(crossing.span())));
         }
         return bridges;
     }
@@ -435,30 +434,7 @@ final class SeededSite {
         return null;
     }
 
-    private static Geometry areaIntersection(Geometry a, Geometry b) {
-        return GEOMETRY.createMultiPolygon(polygons(intersection(a, b)).toArray(Polygon[]::new));
-    }
-
-    private static Geometry areaDifference(Geometry a, Geometry b) {
-        return GEOMETRY.createMultiPolygon(polygons(diff(a, b)).toArray(Polygon[]::new));
-    }
-
-    private static Polygon box(double x, double z, double right, double bottom) {
-        return (Polygon) GEOMETRY.toGeometry(new Envelope(x, right, z, bottom));
-    }
-
-    static Map<String, Object> area(Geometry shape) {
-        return Map.of("type", "MultiPolygon", "coordinates", polygons(shape).stream().map(polygon -> {
-            var rings = new ArrayList<double[][]>();
-            rings.add(coordinates(polygon.getExteriorRing()));
-            for (int i = 0; i < polygon.getNumInteriorRing(); i++) rings.add(coordinates(polygon.getInteriorRingN(i)));
-            return rings;
-        }).toList());
-    }
-
-    static double[][] coordinates(LineString line) {
-        return java.util.Arrays.stream(line.getCoordinates()).map(p -> new double[]{p.x, p.y}).toArray(double[][]::new);
-    }
-
+    static Map<String, Object> area(Geometry shape) { return geoArea(shape); }
+    static double[][] coordinates(LineString line) { return geoCoords(line); }
     private SeededSite() {}
 }

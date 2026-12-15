@@ -97,54 +97,33 @@ final class ReliefGround {
     }
 
     private void openTerrain() {
-        int width = site.width;
-        for (int i = 0; i < height.length; i++) {
-            carry(i, -1, 0);
-            carry(i, -1, -1);
-            carry(i, 0, -1);
-            carry(i, 1, -1);
-        }
-        for (int i = height.length - 1; i >= 0; i--) {
-            carry(i, 1, 0);
-            carry(i, 1, 1);
-            carry(i, 0, 1);
-            carry(i, -1, 1);
-        }
+        int[][] fwd = {{-1, 0}, {-1, -1}, {0, -1}, {1, -1}}, bwd = {{1, 0}, {1, 1}, {0, 1}, {-1, 1}};
+        for (int i = 0; i < height.length; i++) for (int[] d : fwd) carry(i, d[0], d[1]);
+        for (int i = height.length - 1; i >= 0; i--) for (int[] d : bwd) carry(i, d[0], d[1]);
         int park = site.zones.indexOf("park");
-        for (int i = width; i < height.length - width; i++) {
-            if (Float.isFinite(site.water[i]) || site.nativeRim(i) || !Float.isFinite(street[i])) {
-                continue;
-            }
+        for (int i = site.width; i < height.length - site.width; i++) {
+            if (Float.isFinite(site.water[i]) || site.nativeRim(i) || !Float.isFinite(street[i])) continue;
             double radius = Math.hypot(site.x(i), site.z(i));
             double footprint = 1 - ReliefSurface.smooth((distance[i] - 5) / (site.zone[i] == park ? 155 : 55));
             if (radius > site.site.radius) {
                 double ring = site.reach(site.x(i), site.z(i)) - site.site.radius - ReliefSurface.NATIVE_RIM;
                 footprint *= 1 - ReliefSurface.smooth((radius - site.site.radius) / ring);
             }
-            double sum = ReliefSurface.mix(site.target[i], street[i], footprint);
-            if (site.zone[i] == park) {
-                sum += parkTexture(i);
-            }
+            double sum = ReliefSurface.mix(site.target[i], street[i], footprint) + (site.zone[i] == park ? parkTexture(i) : 0);
             height[i] = (float) (Float.isFinite(site.bank[i]) ? Math.max(sum, site.bank[i]) : sum);
         }
     }
 
     private double parkTexture(int i) {
-        // Combined gradient is below 2.1%; no per-cell random steps.
         return .60 * Math.sin(site.x(i) / 45.0) * Math.sin(site.z(i) / 59.0);
     }
 
     private void carry(int i, int dx, int dz) {
         int x = i % site.width + dx, z = i / site.width + dz;
-        if (x < 0 || z < 0 || x >= site.width || z >= site.width || Float.isFinite(site.water[i])) {
-            return;
-        }
+        if (x < 0 || z < 0 || x >= site.width || z >= site.width || Float.isFinite(site.water[i])) return;
         int j = z * site.width + x;
         float length = distance[j] + ReliefSurface.STEP * (dx == 0 || dz == 0 ? 1 : 1.4142f);
-        if (length < distance[i]) {
-            distance[i] = length;
-            street[i] = street[j];
-        }
+        if (length < distance[i]) { distance[i] = length; street[i] = street[j]; }
     }
 
     private void fillFace(Polygon polygon, HashMap<LineSegment, Run> segments, List<StreetHeights.Profile> profiles) {

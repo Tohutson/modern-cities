@@ -282,8 +282,8 @@ final class StreetCleanup {
                 spacing = Math.min(spacing, span.separation);
             }
         }
-        result.sort(Comparator.comparingDouble(Parallel::separation).thenComparing(
-                Comparator.comparingDouble(Parallel::length).reversed()));
+        result.sort(Comparator.comparingDouble(Parallel::separation)
+                .thenComparing(Comparator.comparingDouble(Parallel::length).reversed()));
         return result;
     }
 
@@ -291,9 +291,8 @@ final class StreetCleanup {
         var stubs = stubs();
         var main = shortMain();
         return new Audit(parallel.size(), stubs.size(), main.size(),
-                parallel.stream().limit(5).map(pair -> new Issue(pair.location.x, pair.location.y,
-                        pair.length, pair.separation, List.of(label(pair.first), label(pair.second))))
-                        .toList(), worst(stubs), worst(main));
+                parallel.stream().limit(5).map(p -> new Issue(p.location.x, p.location.y, p.length, p.separation,
+                        List.of(label(p.first), label(p.second)))).toList(), worst(stubs), worst(main));
     }
 
     private static List<Issue> worst(List<Road> roads) {

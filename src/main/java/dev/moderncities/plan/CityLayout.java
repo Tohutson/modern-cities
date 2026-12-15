@@ -222,12 +222,8 @@ public final class CityLayout {
             var raised = new ArrayDeque<Integer>();
             stepsBefore = inspectSteps(raised);
             while (!raised.isEmpty()) {
-                int cell = raised.removeFirst();
-                int height = layout.surface[cell] - 1;
-                raisePaving(cell - 1, height, raised);
-                raisePaving(cell + 1, height, raised);
-                raisePaving(cell - layout.width, height, raised);
-                raisePaving(cell + layout.width, height, raised);
+                int cell = raised.removeFirst(), height = layout.surface[cell] - 1;
+                for (int next : new int[]{cell - 1, cell + 1, cell - layout.width, cell + layout.width}) raisePaving(next, height, raised);
             }
             joinBlend();
             stepsAfter = inspectSteps(null);
@@ -251,80 +247,60 @@ public final class CityLayout {
             var ceilings = new LinkedHashMap<Integer, Integer>();
             int[][] directions = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
             int radius = layout.radius;
-            // Only a narrow belt can share a face with the unchanged blend.
             for (int z = layout.z - radius; z <= layout.z + radius; z++) {
                 int dz = z - layout.z;
                 int east = (int) Math.sqrt((long) radius * radius - (long) dz * dz);
-                int west = Math.abs(dz) >= radius - 1 ? 0
-                        : (int) Math.sqrt((long) (radius - 1) * (radius - 1) - (long) dz * dz);
+                int west = Math.abs(dz) >= radius - 1 ? 0 : (int) Math.sqrt((long) (radius - 1) * (radius - 1) - (long) dz * dz);
                 for (int offset = west; offset <= east; offset++) {
                     for (int x : new int[]{layout.x - offset, layout.x + offset}) {
                         if (layout.paving(x, z) == 0 || layout.water(x, z) != DRY) continue;
-                        int cell = layout.index(x, z);
-                        int minimum = Integer.MIN_VALUE, maximum = Integer.MAX_VALUE;
-                        for (int[] direction : directions) {
-                            int nx = x + direction[0], nz = z + direction[1];
+                        int cell = layout.index(x, z), minimum = Integer.MIN_VALUE, maximum = Integer.MAX_VALUE;
+                        for (int[] dir : directions) {
+                            int nx = x + dir[0], nz = z + dir[1];
                             if (layout.inside(nx, nz) || layout.water(nx, nz) != DRY) continue;
-                            int height = layout.blendedGround(nx, nz);
-                            int rise = layout.permittedRise(x, z, nx, nz);
+                            int height = layout.blendedGround(nx, nz), rise = layout.permittedRise(x, z, nx, nz);
                             minimum = Math.max(minimum, 2 * (height - rise) + 1);
                             maximum = Math.min(maximum, 2 * (height + rise) + 2);
                         }
                         if (minimum > maximum) continue;
                         if (maximum != Integer.MAX_VALUE) ceilings.put(cell, maximum);
-                        if (layout.surface[cell] < minimum) {
-                            layout.surface[cell] = (short) minimum;
-                            raise.addLast(cell);
-                        }
+                        if (layout.surface[cell] < minimum) { layout.surface[cell] = (short) minimum; raise.addLast(cell); }
                     }
                 }
             }
             while (!raise.isEmpty()) {
                 int cell = raise.removeFirst(), minimum = layout.surface[cell] - 1;
-                for (int next : new int[]{cell - 1, cell + 1, cell - layout.width, cell + layout.width}) {
-                    raisePaving(next, minimum, raise);
-                }
+                for (int next : new int[]{cell - 1, cell + 1, cell - layout.width, cell + layout.width}) raisePaving(next, minimum, raise);
             }
             ceilings.forEach((cell, maximum) -> {
-                if (layout.surface[cell] > maximum) {
-                    layout.surface[cell] = (short) (int) maximum;
-                    lower.addLast(cell);
-                }
+                if (layout.surface[cell] > maximum) { layout.surface[cell] = (short) (int) maximum; lower.addLast(cell); }
             });
             while (!lower.isEmpty()) {
                 int cell = lower.removeFirst(), maximum = layout.surface[cell] + 1;
                 for (int next : new int[]{cell - 1, cell + 1, cell - layout.width, cell + layout.width}) {
-                    if (layout.paving[next] != 0 && layout.surface[next] > maximum) {
-                        layout.surface[next] = (short) maximum;
-                        lower.addLast(next);
-                    }
+                    if (layout.paving[next] != 0 && layout.surface[next] > maximum) { layout.surface[next] = (short) maximum; lower.addLast(next); }
                 }
             }
         }
 
         private StepAudit inspectSteps(ArrayDeque<Integer> highCells) {
             var worst = new ArrayList<Step>();
-            int count = 0;
-            int width = layout.width;
+            int count = 0, width = layout.width;
             for (int cell = width; cell < layout.paving.length - width; cell++) {
                 if (layout.paving[cell] == 0) continue;
-                count += inspectStep(cell, cell + 1, highCells, worst);
-                count += inspectStep(cell, cell + width, highCells, worst);
+                count += inspectStep(cell, cell + 1, highCells, worst) + inspectStep(cell, cell + width, highCells, worst);
             }
             return new StepAudit(count, List.copyOf(worst));
         }
 
         private int inspectStep(int cell, int next, ArrayDeque<Integer> highCells, List<Step> worst) {
             if (layout.paving[next] == 0) return 0;
-            int rise = layout.surface[next] - layout.surface[cell];
-            int magnitude = Math.abs(rise);
+            int rise = layout.surface[next] - layout.surface[cell], magnitude = Math.abs(rise);
             if (magnitude <= 1) return 0;
             if (highCells != null) highCells.addLast(rise > 0 ? next : cell);
             if (worst.size() < 5 || magnitude > worst.getLast().halfBlocks()) {
-                int width = layout.width;
-                int x = layout.x - layout.extent(), z = layout.z - layout.extent();
-                worst.add(new Step(x + cell % width, z + cell / width, x + next % width, z + next / width,
-                        magnitude));
+                int width = layout.width, x = layout.x - layout.extent(), z = layout.z - layout.extent();
+                worst.add(new Step(x + cell % width, z + cell / width, x + next % width, z + next / width, magnitude));
                 worst.sort(Comparator.comparingInt(Step::halfBlocks).reversed());
                 if (worst.size() > 5) worst.removeLast();
             }
@@ -345,42 +321,30 @@ public final class CityLayout {
     }
 
     private void survey(CityPlan.Water design, int waterLevel, Terrain.Source exact) {
-        int startX = Math.floorDiv(x - extent(), 16) * 16;
-        int startZ = Math.floorDiv(z - extent(), 16) * 16;
+        int startX = Math.floorDiv(x - extent(), 16) * 16, startZ = Math.floorDiv(z - extent(), 16) * 16;
         for (int cz = startZ; cz <= z + extent(); cz += 16) {
             for (int cx = startX; cx <= x + extent(); cx += 16) {
                 for (int dz = cz; dz < cz + 16; dz++) {
                     for (int dx = cx; dx < cx + 16; dx++) {
-                        if (!touches(dx, dz)) {
-                            continue;
-                        }
+                        if (!touches(dx, dz)) continue;
                         int index = index(dx, dz);
                         Terrain.Column column = exact.sample(dx, dz);
                         base[index] = (short) column.height();
-                        if (column.water()) {
-                            flags[index] = KEPT_WATER;
-                            water[index] = (short) column.height();
-                        } else if (design.covers(new Point(dx, dz))) {
-                            flags[index] = BUILT_WATER;
-                            water[index] = (short) waterLevel;
-                        }
+                        if (column.water()) { flags[index] = KEPT_WATER; water[index] = (short) column.height(); }
+                        else if (design.covers(new Point(dx, dz))) { flags[index] = BUILT_WATER; water[index] = (short) waterLevel; }
                     }
                 }
             }
         }
     }
 
-    // Round narrow inlets outward to make room for a quay. Every found wet column stays wet.
     private void regularizeShore() {
-        short[] apron = new short[base.length];
-        short[] shaped = water.clone();
+        short[] apron = new short[base.length], shaped = water.clone();
         roundPools(shaped);
         Arrays.fill(apron, (short) DRY);
         for (int dz = z - radius; dz <= z + radius; dz++) {
             for (int dx = x - radius; dx <= x + radius; dx++) {
-                if (!inside(dx, dz) || water[index(dx, dz)] == DRY) {
-                    continue;
-                }
+                if (!inside(dx, dz) || water[index(dx, dz)] == DRY) continue;
                 short height = water[index(dx, dz)];
                 for (int oz = -QUAY_RADIUS; oz <= QUAY_RADIUS; oz++) {
                     for (int ox = -QUAY_RADIUS; ox <= QUAY_RADIUS; ox++) {
@@ -396,8 +360,7 @@ public final class CityLayout {
             for (int dx = x - radius; dx <= x + radius; dx++) {
                 int cell = index(dx, dz);
                 if (inside(dx, dz) && shaped[cell] == DRY && apron[cell] != DRY
-                        && inQuay(apron, dx, dz)
-                        && sameWaterLevel(shaped, cell, apron[cell])) {
+                        && inQuay(apron, dx, dz) && sameWaterLevel(shaped, cell, apron[cell])) {
                     addShoreWater(shaped, cell, apron[cell]);
                 }
             }
@@ -406,30 +369,18 @@ public final class CityLayout {
         System.arraycopy(shaped, 0, water, 0, water.length);
     }
 
-    // Two-block runs let a diagonal bank read as one edge at walking height.
-    // Never remove found water or change the exterior outlet at the city edge.
     private void coarsenShoreRuns(short[] shaped) {
         for (int dz = z - radius; dz < z + radius; dz += 2) {
             for (int dx = x - radius; dx < x + radius; dx += 2) {
-                if (distance(dx, dz) >= radius - 6) {
-                    continue;
-                }
+                if (distance(dx, dz) >= radius - 6) continue;
                 int cell = index(dx, dz);
                 short height = (short) Math.max(Math.max(shaped[cell], shaped[cell + 1]),
                         Math.max(shaped[cell + width], shaped[cell + width + 1]));
-                if (height == DRY) {
-                    continue;
-                }
-                if (!canFillShore(shaped, cell, height) || !canFillShore(shaped, cell + 1, height)
-                        || !canFillShore(shaped, cell + width, height)
-                        || !canFillShore(shaped, cell + width + 1, height)) {
-                    continue;
-                }
+                if (height == DRY || !canFillShore(shaped, cell, height) || !canFillShore(shaped, cell + 1, height)
+                        || !canFillShore(shaped, cell + width, height) || !canFillShore(shaped, cell + width + 1, height)) continue;
                 for (int row = cell; row <= cell + width; row += width) {
                     for (int target = row; target <= row + 1; target++) {
-                        if (shaped[target] == DRY) {
-                            addShoreWater(shaped, target, height);
-                        }
+                        if (shaped[target] == DRY) addShoreWater(shaped, target, height);
                     }
                 }
             }
@@ -445,9 +396,7 @@ public final class CityLayout {
                 && compatible(levels[cell - width], height) && compatible(levels[cell + width], height);
     }
 
-    private static boolean compatible(int neighbor, int height) {
-        return neighbor == DRY || neighbor == height;
-    }
+    private static boolean compatible(int neighbor, int height) { return neighbor == DRY || neighbor == height; }
 
     private void addShoreWater(short[] shaped, int cell, short height) {
         flags[cell] = BUILT_WATER;
@@ -458,34 +407,23 @@ public final class CityLayout {
         boolean[] visited = new boolean[water.length];
         int[] component = new int[water.length];
         for (int first = width; first < water.length - width; first++) {
-            if (water[first] == DRY || majorWater[first] || visited[first]) {
-                continue;
-            }
+            if (water[first] == DRY || majorWater[first] || visited[first]) continue;
             short height = water[first];
-            int count = 1;
-            int totalX = 0;
-            int totalZ = 0;
+            int count = 1, totalX = 0, totalZ = 0;
             boolean interior = true;
             component[0] = first;
             visited[first] = true;
             for (int head = 0; head < count; head++) {
-                int cell = component[head];
-                int dx = cell % width - extent();
-                int dz = cell / width - extent();
+                int cell = component[head], dx = cell % width - extent(), dz = cell / width - extent();
                 totalX += dx;
                 totalZ += dz;
                 interior &= Math.hypot(dx, dz) < radius - 5;
-                for (int neighbor : new int[] {cell - 1, cell + 1, cell - width, cell + width}) {
-                    if (water[neighbor] == height && !majorWater[neighbor]) {
-                        count = includeWater(visited, component, count, neighbor);
-                    }
+                for (int neighbor : new int[]{cell - 1, cell + 1, cell - width, cell + width}) {
+                    if (water[neighbor] == height && !majorWater[neighbor]) count = includeWater(visited, component, count, neighbor);
                 }
             }
-            if (!interior || count < 12) {
-                continue;
-            }
-            double cx = x + (double) totalX / count;
-            double cz = z + (double) totalZ / count;
+            if (!interior || count < 12) continue;
+            double cx = x + (double) totalX / count, cz = z + (double) totalZ / count;
             double reach = Math.clamp(Math.sqrt(count / Math.PI) * 1.8, 4, 11);
             for (int dz = (int) Math.floor(cz - reach); dz <= cz + reach; dz++) {
                 for (int dx = (int) Math.floor(cx - reach); dx <= cx + reach; dx++) {
@@ -503,75 +441,50 @@ public final class CityLayout {
         short height = apron[index(x, z)];
         for (int oz = -QUAY_RADIUS; oz <= QUAY_RADIUS; oz++) {
             for (int ox = -QUAY_RADIUS; ox <= QUAY_RADIUS; ox++) {
-                if (ox * ox + oz * oz <= QUAY_RADIUS * QUAY_RADIUS && apron[index(x + ox, z + oz)] != height) {
-                    return false;
-                }
+                if (ox * ox + oz * oz <= QUAY_RADIUS * QUAY_RADIUS && apron[index(x + ox, z + oz)] != height) return false;
             }
         }
         return true;
     }
 
-    // A channel without a native outlet must leave room for the approach to nearby
-    // native water. An actual connection takes the outlet's datum in the next pass.
     private void fitEngineeredWater() {
-        int datum = Integer.MAX_VALUE;
-        int nearby = 42;
+        int datum = Integer.MAX_VALUE, nearby = 42;
         for (int cell = 0; cell < water.length; cell++) {
-            if ((flags[cell] & BUILT_WATER) == 0) {
-                continue;
-            }
-            int column = cell % width;
-            int row = cell / width;
+            if ((flags[cell] & BUILT_WATER) == 0) continue;
+            int column = cell % width, row = cell / width;
             for (int dz = Math.max(0, row - nearby); dz <= Math.min(width - 1, row + nearby); dz++) {
                 int reach = nearby - Math.abs(dz - row);
                 for (int dx = Math.max(0, column - reach); dx <= Math.min(width - 1, column + reach); dx++) {
                     int neighbor = dz * width + dx;
                     if ((flags[neighbor] & KEPT_WATER) != 0) {
-                        int distance = Math.abs(dx - column) + Math.abs(dz - row);
-                        datum = Math.min(datum, water[neighbor] + Math.max(0, distance - 20) / 12);
+                        datum = Math.min(datum, water[neighbor] + Math.max(0, Math.abs(dx - column) + Math.abs(dz - row) - 20) / 12);
                     }
                 }
             }
         }
         for (int cell = 0; cell < water.length; cell++) {
-            if ((flags[cell] & BUILT_WATER) != 0) {
-                water[cell] = (short) Math.min(water[cell], datum);
-            }
+            if ((flags[cell] & BUILT_WATER) != 0) water[cell] = (short) Math.min(water[cell], datum);
         }
     }
 
-    // One level per connected lake or river inside the city. A natural outlet fixes its level.
     private void levelConnectedWater() {
         boolean[] visited = new boolean[water.length];
         int[] component = new int[water.length];
         for (int first = width; first < water.length - width; first++) {
-            if (water[first] == DRY || visited[first]) {
-                continue;
-            }
-            int count = 1;
-            int level = water[first];
-            int outlet = Integer.MAX_VALUE;
+            if (water[first] == DRY || visited[first]) continue;
+            int count = 1, level = water[first], outlet = Integer.MAX_VALUE;
             component[0] = first;
             visited[first] = true;
             for (int head = 0; head < count; head++) {
-                int cell = component[head];
-                int wx = x - extent() + cell % width;
-                int wz = z - extent() + cell / width;
+                int cell = component[head], wx = x - extent() + cell % width, wz = z - extent() + cell / width;
                 level = Math.min(level, water[cell]);
-                if (!inside(wx, wz) && (flags[cell] & KEPT_WATER) != 0) {
-                    outlet = Math.min(outlet, water[cell]);
-                }
-                count = includeWater(visited, component, count, cell - 1);
-                count = includeWater(visited, component, count, cell + 1);
-                count = includeWater(visited, component, count, cell - width);
-                count = includeWater(visited, component, count, cell + width);
+                if (!inside(wx, wz) && (flags[cell] & KEPT_WATER) != 0) outlet = Math.min(outlet, water[cell]);
+                count = includeWaterNeighbors(visited, component, count, cell);
             }
             boolean substantial = count >= 128;
             for (int i = 0; i < count; i++) {
-                int cell = component[i];
+                int cell = component[i], wx = x - extent() + cell % width, wz = z - extent() + cell / width;
                 majorWater[cell] = substantial;
-                int wx = x - extent() + cell % width;
-                int wz = z - extent() + cell / width;
                 if (inside(wx, wz) || (flags[cell] & BUILT_WATER) != 0) {
                     water[cell] = (short) (outlet == Integer.MAX_VALUE ? level : outlet);
                 }
@@ -579,18 +492,13 @@ public final class CityLayout {
         }
     }
 
-    // Fit small high pools into the valley that contains them, preserving the wet footprint.
-    // This keeps their local datum from raising the entire connected street network.
     private void fitPerchedPools() {
         boolean[] visited = new boolean[water.length];
         int[] component = new int[water.length];
         int[] nearest = SurfaceGrades.nearestWater(this, width, true);
         for (int first = width; first < water.length - width; first++) {
-            if (water[first] == DRY || majorWater[first] || visited[first]) {
-                continue;
-            }
-            int count = 1;
-            int ceiling = Integer.MAX_VALUE;
+            if (water[first] == DRY || majorWater[first] || visited[first]) continue;
+            int count = 1, ceiling = Integer.MAX_VALUE;
             boolean withinCity = true;
             component[0] = first;
             visited[first] = true;
@@ -600,22 +508,22 @@ public final class CityLayout {
                 int source = nearest[cell];
                 if (source >= 0) {
                     int distance = Math.abs(cell % width - source % width) + Math.abs(cell / width - source / width);
-                    if (distance <= 84) {
-                        ceiling = Math.min(ceiling, water[source] + distance / 16);
-                    }
+                    if (distance <= 84) ceiling = Math.min(ceiling, water[source] + distance / 16);
                 }
-                count = includeWater(visited, component, count, cell - 1);
-                count = includeWater(visited, component, count, cell + 1);
-                count = includeWater(visited, component, count, cell - width);
-                count = includeWater(visited, component, count, cell + width);
+                count = includeWaterNeighbors(visited, component, count, cell);
             }
             if (withinCity && water[first] > ceiling + 4L) {
                 loweredPools++;
-                for (int i = 0; i < count; i++) {
-                    water[component[i]] = (short) ceiling;
-                }
+                for (int i = 0; i < count; i++) water[component[i]] = (short) ceiling;
             }
         }
+    }
+
+    private int includeWaterNeighbors(boolean[] visited, int[] component, int count, int cell) {
+        count = includeWater(visited, component, count, cell - 1);
+        count = includeWater(visited, component, count, cell + 1);
+        count = includeWater(visited, component, count, cell - width);
+        return includeWater(visited, component, count, cell + width);
     }
 
     public int loweredPools() { return loweredPools; }
@@ -635,29 +543,19 @@ public final class CityLayout {
     private void designParks() {
         for (int dz = z - radius; dz <= z + radius; dz++) {
             for (int dx = x - radius; dx <= x + radius; dx++) {
-                if (!inside(dx, dz) || water(dx, dz) != DRY) {
-                    continue;
-                }
-                int index = index(dx, dz);
-                if (distance(dx, dz) >= radius - EDGE_PARK) {
-                    zones[index] = (byte) District.PARK.ordinal();
+                if (inside(dx, dz) && water(dx, dz) == DRY && distance(dx, dz) >= radius - EDGE_PARK) {
+                    zones[index(dx, dz)] = (byte) District.PARK.ordinal();
                 }
             }
         }
         for (int i = 0; i < water.length; i++) {
-            if (water[i] == DRY) {
-                continue;
-            }
-            int wx = x - extent() + i % width;
-            int wz = z - extent() + i / width;
+            if (water[i] == DRY) continue;
+            int wx = x - extent() + i % width, wz = z - extent() + i / width;
             for (int dz = -WATERFRONT_PARK; dz <= WATERFRONT_PARK; dz++) {
                 for (int dx = -WATERFRONT_PARK; dx <= WATERFRONT_PARK; dx++) {
                     if (dx * dx + dz * dz <= WATERFRONT_PARK * WATERFRONT_PARK && inside(wx + dx, wz + dz)) {
                         int bank = index(wx + dx, wz + dz);
-                        if (water[bank] == DRY) {
-                            zones[bank] = (byte) District.PARK.ordinal();
-                            flags[bank] |= WATERFRONT;
-                        }
+                        if (water[bank] == DRY) { zones[bank] = (byte) District.PARK.ordinal(); flags[bank] |= WATERFRONT; }
                     }
                 }
             }
@@ -669,17 +567,11 @@ public final class CityLayout {
         Arrays.fill(distance, Integer.MAX_VALUE);
         var queue = new ArrayDeque<Integer>();
         for (int i = 0; i < paving.length; i++) {
-            if (paving[i] == 0) {
-                continue;
-            }
-            int wx = x - extent() + i % width;
-            int wz = z - extent() + i / width;
-            boolean pier = water[i] != DRY && Math.floorMod(wx, PIER_SPACING) < 2
-                    && Math.floorMod(wz, PIER_SPACING) < 2;
+            if (paving[i] == 0) continue;
+            int wx = x - extent() + i % width, wz = z - extent() + i / width;
+            boolean pier = water[i] != DRY && Math.floorMod(wx, PIER_SPACING) < 2 && Math.floorMod(wz, PIER_SPACING) < 2;
             if (pier || water[i] == DRY) {
-                if (pier) {
-                    flags[i] |= PIER;
-                }
+                if (pier) flags[i] |= PIER;
                 distance[i] = 0;
                 queue.addLast(i);
             }
@@ -696,21 +588,14 @@ public final class CityLayout {
     }
 
     private void propagateSupports(int[] distance, ArrayDeque<Integer> queue) {
-        // Every paved cell is surrounded by the blend, so no paved cell is on an array boundary.
         while (!queue.isEmpty()) {
-            int cell = queue.removeFirst();
-            int next = distance[cell] + 1;
-            support(distance, queue, cell - 1, next);
-            support(distance, queue, cell + 1, next);
-            support(distance, queue, cell - width, next);
-            support(distance, queue, cell + width, next);
-        }
-    }
-
-    private void support(int[] distance, ArrayDeque<Integer> queue, int cell, int candidate) {
-        if (paving[cell] != 0 && candidate < distance[cell] && candidate <= MAX_DECK_RUN) {
-            distance[cell] = candidate;
-            queue.addLast(cell);
+            int cell = queue.removeFirst(), next = distance[cell] + 1;
+            for (int n : new int[]{cell - 1, cell + 1, cell - width, cell + width}) {
+                if (paving[n] != 0 && next < distance[n] && next <= MAX_DECK_RUN) {
+                    distance[n] = next;
+                    queue.addLast(n);
+                }
+            }
         }
     }
 
@@ -1221,8 +1106,7 @@ public final class CityLayout {
     private void designGround(long seed, Terrain terrain) {
         short[] floor = new short[grades.length];
         boolean[] fixed = new boolean[grades.length];
-        byte[] east = new byte[grades.length];
-        byte[] south = new byte[grades.length];
+        byte[] east = new byte[grades.length], south = new byte[grades.length];
         int[] shore = SurfaceGrades.nearestWater(this, width, false);
         int[] nearestStreet = SurfaceGrades.nearest(width, cell -> paving[cell] != 0 && water[cell] == DRY);
         Arrays.fill(floor, (short) DRY);
@@ -1230,38 +1114,27 @@ public final class CityLayout {
         double fringe = Math.min(78, radius * 0.38);
         for (int dz = -extent(); dz <= extent(); dz++) {
             for (int dx = -extent(); dx <= extent(); dx++) {
-                int wx = x + dx;
-                int wz = z + dz;
-                if (!touches(wx, wz) || water(wx, wz) != DRY) {
-                    continue;
-                }
-                int cell = index(wx, wz);
-                double distance = Math.hypot(dx, dz);
-                double angle = Math.atan2(dz, dx);
-                double reach = edgeRadius(angle);
-                int bank = bankLevel(wx, wz);
+                int wx = x + dx, wz = z + dz;
+                if (!touches(wx, wz) || water(wx, wz) != DRY) continue;
+                int cell = index(wx, wz), bank = bankLevel(wx, wz), broad = ground(wx, wz);
                 boolean edge = rim(wx, wz);
-                int broad = ground(wx, wz);
                 if (edge || paving[cell] != 0) {
                     grades[cell] = (short) (edge ? base[cell] : broad);
                     fixed[cell] = true;
                     floor[cell] = grades[cell];
                 } else {
+                    double distance = Math.hypot(dx, dz), angle = Math.atan2(dz, dx), reach = edgeRadius(angle);
                     double towardRim = Math.clamp((distance - radius + fringe) / fringe, 0, 1);
-                    int rimX = x + (int) Math.round((reach - 5) * Math.cos(angle));
-                    int rimZ = z + (int) Math.round((reach - 5) * Math.sin(angle));
-                    double rimHeight = terrain.at(rimX, rimZ).height();
+                    double rimHeight = terrain.at(x + (int) Math.round((reach - 5) * Math.cos(angle)),
+                            z + (int) Math.round((reach - 5) * Math.sin(angle))).height();
                     double towardNative = smooth(Math.clamp((distance - radius) / (reach - radius), 0, 1));
-                    double target = Relief.interpolate(broad, rimHeight, 0.70 * smooth(towardRim));
-                    target = Relief.interpolate(target, base[cell], towardNative);
-                    // Preserve the broad relief while varying the contour spacing on natural ground.
+                    double target = Relief.interpolate(Relief.interpolate(broad, rimHeight, 0.70 * smooth(towardRim)),
+                            base[cell], towardNative);
                     double texture = 3.0 * groundNoise(seed, dx, dz, 19)
-                            + 1.8 * groundNoise(seed, dx, dz, 8)
-                            + 0.55 * groundNoise(seed, dx, dz, 3);
+                            + 1.8 * groundNoise(seed, dx, dz, 8) + 0.55 * groundNoise(seed, dx, dz, 3);
                     target += texture * (1 - towardNative);
                     int street = nearestStreet[cell];
                     if (distance <= radius && street >= 0) {
-                        // Fit the ground to the sidewalk first and let the fringe climb farther away.
                         double setback = Math.hypot(cell % width - street % width, cell / width - street / width);
                         double grade = Relief.interpolate(0.40, 0.90, smooth(towardRim));
                         int roadGround = Math.floorDiv(surface[street] - 1, 2);
@@ -1271,53 +1144,33 @@ public final class CityLayout {
                     int wet = shore[cell];
                     if (distance < radius - 4 && wet >= 0) {
                         double setback = Math.hypot(cell % width - wet % width, cell / width - wet / width);
-                        double approach = smooth(Math.clamp((setback - 1) / 16, 0, 1));
-                        target = Relief.interpolate(water[wet] + 1 + 0.4 * texture, target, approach);
+                        target = Relief.interpolate(water[wet] + 1 + 0.4 * texture, target,
+                                smooth(Math.clamp((setback - 1) / 16, 0, 1)));
                     }
-                    if (bank != DRY) {
-                        target = bank + 1;
-                    }
+                    if (bank != DRY) target = bank + 1;
                     grades[cell] = (short) Math.round(target);
                     floor[cell] = (short) (bank == DRY ? DRY : bank + 1);
                 }
-                if (touches(wx + 1, wz)) {
-                    east[cell] = (byte) groundGrade(wx, wz, wx + 1, wz);
-                }
-                if (touches(wx, wz + 1)) {
-                    south[cell] = (byte) groundGrade(wx, wz, wx, wz + 1);
-                }
+                if (touches(wx + 1, wz)) east[cell] = (byte) groundGrade(wx, wz, wx + 1, wz);
+                if (touches(wx, wz + 1)) south[cell] = (byte) groundGrade(wx, wz, wx, wz + 1);
             }
         }
         relax(floor, fixed, null, east, south);
-        for (int cell = 0; cell < grades.length; cell++) {
-            grades[cell] = (short) Math.max(grades[cell], floor[cell]);
-        }
+        for (int cell = 0; cell < grades.length; cell++) grades[cell] = (short) Math.max(grades[cell], floor[cell]);
         relax(grades, fixed, floor, east, south);
         for (int cell = width; cell < grades.length - width; cell++) {
-            if (grades[cell] == DRY) {
-                continue;
-            }
-            int wx = x - extent() + cell % width;
-            int wz = z - extent() + cell / width;
-            if (paving[cell] == 0) {
-                surface[cell] = (short) ((grades[cell] + 1) * 2);
-            }
-            if (!inside(wx, wz) || !inside(wx + 1, wz)) {
-                countConflict(cell, cell + 1, Byte.toUnsignedInt(east[cell]));
-            }
-            if (!inside(wx, wz) || !inside(wx, wz + 1)) {
-                countConflict(cell, cell + width, Byte.toUnsignedInt(south[cell]));
-            }
+            if (grades[cell] == DRY) continue;
+            int wx = x - extent() + cell % width, wz = z - extent() + cell / width;
+            if (paving[cell] == 0) surface[cell] = (short) ((grades[cell] + 1) * 2);
+            if (!inside(wx, wz) || !inside(wx + 1, wz)) countConflict(cell, cell + 1, Byte.toUnsignedInt(east[cell]));
+            if (!inside(wx, wz) || !inside(wx, wz + 1)) countConflict(cell, cell + width, Byte.toUnsignedInt(south[cell]));
         }
     }
 
     private int groundGrade(int x, int z, int nx, int nz) {
         if (inside(x, z) && inside(nx, nz)) {
-            // A low bank can meet its back slope across a short riprap shoulder.
-            if (paving(x, z) == 0 && paving(nx, nz) == 0 && (bankLevel(x, z) != DRY) != (bankLevel(nx, nz) != DRY)) {
-                return 2;
-            }
-            return 1;
+            return paving(x, z) == 0 && paving(nx, nz) == 0
+                    && (bankLevel(x, z) != DRY) != (bankLevel(nx, nz) != DRY) ? 2 : 1;
         }
         return Math.min(255, permittedRise(x, z, nx, nz));
     }
@@ -1325,30 +1178,27 @@ public final class CityLayout {
     private void countConflict(int cell, int other, int rise) {
         if (rise != 0 && grades[other] != DRY && Math.abs(grades[cell] - grades[other]) > rise) {
             blendConflicts++;
-            double angle = Math.atan2(cell / width - extent(), cell % width - extent());
-            int sector = (int) Math.floor(angle * failedSectors.length / Math.TAU);
+            int sector = (int) Math.floor(Math.atan2(cell / width - extent(), cell % width - extent()) * failedSectors.length / Math.TAU);
             failedSectors[Math.floorMod(sector, failedSectors.length)] = true;
             failedSectors[Math.floorMod(sector + 1, failedSectors.length)] = true;
         }
     }
 
-    private static double smooth(double fraction) {
-        return fraction * fraction * (3 - 2 * fraction);
-    }
+    private static double smooth(double fraction) { return fraction * fraction * (3 - 2 * fraction); }
 
     private void relax(short[] height, boolean[] fixed, short[] floor, byte[] east, byte[] south) {
         boolean changed;
         do {
             changed = false;
             for (int row = 1; row < width - 1; row++) {
-                for (int column = 1; column < width - 1; column++) {
-                    int i = row * width + column;
+                for (int col = 1; col < width - 1; col++) {
+                    int i = row * width + col;
                     changed |= limit(height, fixed, i, i - 1, Byte.toUnsignedInt(east[i - 1]), i - width, Byte.toUnsignedInt(south[i - width]), floor);
                 }
             }
             for (int row = width - 2; row > 0; row--) {
-                for (int column = width - 2; column > 0; column--) {
-                    int i = row * width + column;
+                for (int col = width - 2; col > 0; col--) {
+                    int i = row * width + col;
                     changed |= limit(height, fixed, i, i + 1, Byte.toUnsignedInt(east[i]), i + width, Byte.toUnsignedInt(south[i]), floor);
                 }
             }
@@ -1357,23 +1207,16 @@ public final class CityLayout {
 
     private boolean limit(short[] heights, boolean[] fixed, int cell, int horizontal, int horizontalRise,
             int vertical, int verticalRise, short[] floor) {
-        if (fixed[cell] || grades[cell] == DRY) {
-            return false;
-        }
-        boolean lowerBound = floor == null;
-        int previous = heights[cell];
-        int boundX = heightBound(heights, horizontal, horizontalRise, lowerBound);
-        int boundZ = heightBound(heights, vertical, verticalRise, lowerBound);
-        int next = lowerBound ? Math.max(previous, Math.max(boundX, boundZ))
-                : Math.max(floor[cell], Math.min(previous, Math.min(boundX, boundZ)));
+        if (fixed[cell] || grades[cell] == DRY) return false;
+        boolean lower = floor == null;
+        int prev = heights[cell], bx = heightBound(heights, horizontal, horizontalRise, lower), bz = heightBound(heights, vertical, verticalRise, lower);
+        int next = lower ? Math.max(prev, Math.max(bx, bz)) : Math.max(floor[cell], Math.min(prev, Math.min(bx, bz)));
         heights[cell] = (short) next;
-        return next != previous;
+        return next != prev;
     }
 
     private static int heightBound(short[] heights, int adjacent, int rise, boolean lowerBound) {
-        if (rise == 0 || heights[adjacent] == DRY) {
-            return lowerBound ? DRY : Short.MAX_VALUE;
-        }
-        return heights[adjacent] + (lowerBound ? -rise : rise);
+        return rise == 0 || heights[adjacent] == DRY ? (lowerBound ? DRY : Short.MAX_VALUE)
+                : heights[adjacent] + (lowerBound ? -rise : rise);
     }
 }

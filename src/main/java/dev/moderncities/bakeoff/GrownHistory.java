@@ -205,8 +205,7 @@ final class GrownHistory {
 
     private void expandRetail(double angle) {
         var area = site.districts.get(RETAIL).area().buffer(site.m(18));
-        Geometry dryArea = GEOMETRY.createMultiPolygon(
-                polygons(intersection(area, site.safe)).toArray(Polygon[]::new));
+        Geometry dryArea = multiPolygon(intersection(area, site.safe));
         var locals = new ArrayList<Proposal>();
         expandPatch(dryArea, PreparedGeometryFactory.prepare(area), angle, 155, 120, 0, 0, 1, false, locals);
         queue.addAll(locals);
@@ -224,27 +223,16 @@ final class GrownHistory {
             double separation = site.m(family == 0 ? spacing : cross);
             int lineIndex = 0;
             for (double offset = -diagonal / 2 + separation * .54; offset < diagonal / 2; offset += separation, lineIndex++) {
-                boolean isCollector = collectorEvery > 0 && (family == 0 || crossCollectors)
-                        && lineIndex % collectorEvery == 0;
+                boolean isCollector = collectorEvery > 0 && (family == 0 || crossCollectors) && lineIndex % collectorEvery == 0;
                 RoadClass type = isCollector ? RoadClass.COLLECTOR : RoadClass.LOCAL;
-                Coordinate anchor = move(centre, axis + Math.PI / 2, offset);
-                var ray = StreetPatterns.axis(anchor, axis, diagonal);
+                var ray = StreetPatterns.axis(move(centre, axis + Math.PI / 2, offset), axis, diagonal);
                 for (var segment : site.clip(ray, dryArea, dry)) {
-                    if (segment.getLength() > site.m(85)) {
-                        Coordinate middle = segment.getCentroid().getCoordinate();
-                        if (site.dry(middle)) {
-                            var forward = new Proposal(middle, axis + turn, segment.getLength() * .56, type, zone, curve);
-                            var backward = new Proposal(middle, axis + Math.PI + turn, segment.getLength() * .56,
-                                    type, zone, -curve);
-                            if (type == RoadClass.COLLECTOR) {
-                                queue.add(forward);
-                                queue.add(backward);
-                            } else {
-                                locals.add(forward);
-                                locals.add(backward);
-                            }
-                        }
-                    }
+                    if (segment.getLength() <= site.m(85)) continue;
+                    Coordinate middle = segment.getCentroid().getCoordinate();
+                    if (!site.dry(middle)) continue;
+                    var target = type == RoadClass.COLLECTOR ? queue : locals;
+                    target.add(new Proposal(middle, axis + turn, segment.getLength() * .56, type, zone, curve));
+                    target.add(new Proposal(middle, axis + Math.PI + turn, segment.getLength() * .56, type, zone, -curve));
                 }
             }
         }
@@ -253,13 +241,9 @@ final class GrownHistory {
     private void runEra() {
         while (!queue.isEmpty()) {
             Proposal proposal = queue.removeFirst();
-            if (!site.dry(proposal.from())) {
-                continue;
-            }
+            if (!site.dry(proposal.from())) continue;
             List<Coordinate> path = grow(proposal);
-            if (path.size() > 1) {
-                network.add(proposal.type(), line(path.toArray(Coordinate[]::new)));
-            }
+            if (path.size() > 1) network.add(proposal.type(), line(path.toArray(Coordinate[]::new)));
         }
     }
 
@@ -267,36 +251,21 @@ final class GrownHistory {
         var path = new ArrayList<Coordinate>();
         Coordinate from = proposal.from();
         path.add(from);
-        double heading = proposal.angle();
-        double remaining = proposal.distance();
+        double heading = proposal.angle(), remaining = proposal.distance();
         while (remaining >= site.m(18)) {
             double step = Math.min(remaining, site.m(proposal.type() == RoadClass.LOCAL ? 82 : 119));
             Coordinate next = move(from, heading, step);
-            if (!valid(from, next, proposal.zone())) {
-                next = adjustedEnd(from, heading, step, proposal.zone());
-                if (next == null) {
-                    break;
-                }
-            }
+            if (!valid(from, next, proposal.zone()) && (next = adjustedEnd(from, heading, step, proposal.zone())) == null) break;
             Coordinate crossing = inherited == null ? null : inheritedJunction(from, next);
-            if (crossing != null) {
-                path.add(crossing);
-                break;
-            }
+            if (crossing != null) { path.add(crossing); break; }
             Coordinate snap = network.visibleTarget(next, site.m(16));
             boolean meetsStreet = snap != null && valid(from, snap, proposal.zone());
-            if (meetsStreet) {
-                next = snap;
-            }
+            if (meetsStreet) next = snap;
             double traveled = from.distance(next);
-            if (traveled < site.m(5)) {
-                break;
-            }
+            if (traveled < site.m(5)) break;
             path.add(next);
-            if (meetsStreet && proposal.type() == RoadClass.LOCAL && path.size() > 3) {
-                break;
-            }
-            heading = Math.atan2(next.y-from.y, next.x-from.x) + proposal.curve();
+            if (meetsStreet && proposal.type() == RoadClass.LOCAL && path.size() > 3) break;
+            heading = Math.atan2(next.y - from.y, next.x - from.x) + proposal.curve();
             from = next;
             remaining -= traveled;
         }
@@ -304,18 +273,13 @@ final class GrownHistory {
     }
 
     private Coordinate inheritedJunction(Coordinate from, Coordinate to) {
+        LineString segment = line(from, to);
+        if (!inherited.intersects(segment)) return null;
         Coordinate closest = null;
         double best = from.distance(to) + site.m(.01);
-        LineString segment = line(from, to);
-        if (!inherited.intersects(segment)) {
-            return null;
-        }
         for (Coordinate at : intersection(segment, inherited.getGeometry()).getCoordinates()) {
-            double distance = from.distance(at);
-            if (distance > site.m(.01) && distance < best) {
-                closest = at;
-                best = distance;
-            }
+            double d = from.distance(at);
+            if (d > site.m(.01) && d < best) { closest = at; best = d; }
         }
         return closest;
     }
@@ -323,25 +287,18 @@ final class GrownHistory {
     private Coordinate adjustedEnd(Coordinate from, double heading, double step, PreparedGeometry zone) {
         var shore = site.shore(from);
         if (shore.distance() < site.m(135)) {
-            double tangent = heading + Math.IEEEremainder(shore.angle()-heading, Math.PI);
-            Coordinate along = move(from, tangent, step * .67);
-            if (valid(from, along, zone)) {
-                return along;
-            }
+            Coordinate along = move(from, heading + Math.IEEEremainder(shore.angle() - heading, Math.PI), step * .67);
+            if (valid(from, along, zone)) return along;
         }
         for (double delta : new double[]{0, .31, -.31, .56, -.56}) {
             for (double fraction : new double[]{.75, .49, .28}) {
-                Coordinate attempt = move(from, heading + delta, step*fraction);
-                if (valid(from, attempt, zone)) {
-                    return attempt;
-                }
+                Coordinate attempt = move(from, heading + delta, step * fraction);
+                if (valid(from, attempt, zone)) return attempt;
             }
         }
         for (var part : site.clip(line(from, move(from, heading, step)), site.safe, site.prepared)) {
-            Coordinate end = part.getCoordinateN(part.getNumPoints()-1);
-            if (part.getCoordinateN(0).equals2D(from) && site.outlet(end) && valid(from, end, zone)) {
-                return end;
-            }
+            Coordinate end = part.getCoordinateN(part.getNumPoints() - 1);
+            if (part.getCoordinateN(0).equals2D(from) && site.outlet(end) && valid(from, end, zone)) return end;
         }
         return null;
     }

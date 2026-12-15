@@ -78,12 +78,8 @@ final class ReliefSurface {
         waterGeometry = works == null ? site.water : works.water();
         upperWater = works == null || works.upper().isEmpty() ? null : new IndexedPointInAreaLocator(works.upper());
         this.setting = setting;
-        if (survey.radius() != site.radius || survey.step() != STEP) {
-            throw new IllegalArgumentException("The relief survey does not match the fixed site");
-        }
-        if (survey.designedWater() && works == null) {
-            throw new IllegalArgumentException("This survey requires a designed water plan");
-        }
+        if (survey.radius() != site.radius || survey.step() != STEP) throw new IllegalArgumentException("The relief survey does not match the fixed site");
+        if (survey.designedWater() && works == null) throw new IllegalArgumentException("This survey requires a designed water plan");
         extent = Math.ceilDiv(survey.radius() + 160 + 8, STEP) * STEP;
         width = 2 * extent / STEP + 1;
         int count = width * width;
@@ -105,36 +101,23 @@ final class ReliefSurface {
         Arrays.fill(rawWater, MISSING);
         Arrays.fill(shoreDistance, Float.POSITIVE_INFINITY);
         Arrays.fill(nearestWet, -1);
-        for (Sample sample : survey.samples()) {
-            int idx = index(sample.x(), sample.z());
-            if (idx >= 0) {
-                vanilla[idx] = sample.height();
-                nativeWet[idx] = sample.water();
-            }
+        for (Sample s : survey.samples()) {
+            int idx = index(s.x(), s.z());
+            if (idx >= 0) { vanilla[idx] = s.height(); nativeWet[idx] = s.water(); }
         }
         if (survey.nativeWater() != null) {
-            for (Sample sample : survey.nativeWater()) {
-                int idx = index(sample.x(), sample.z());
-                if (idx >= 0) {
-                    rawWater[idx] = sample.height();
-                }
+            for (Sample s : survey.nativeWater()) {
+                int idx = index(s.x(), s.z());
+                if (idx >= 0) rawWater[idx] = s.height();
             }
         }
         outlet = survey.joinsVanilla() && survey.wetOutlet() ? survey.downstream() : WATER_DATUM;
         waterArea = new IndexedPointInAreaLocator(waterGeometry);
-        var riverStart = site.river.extractPoint(site.river.getStartIndex());
-        var riverEnd = site.river.extractPoint(site.river.getEndIndex());
-        var bounds = new Envelope(riverStart, riverEnd);
-        for (double k = 0; k <= site.river.getEndIndex(); k += 8) {
-            bounds.expandToInclude(site.river.extractPoint(k));
-        }
+        var bounds = new Envelope(site.river.extractPoint(site.river.getStartIndex()), site.river.extractPoint(site.river.getEndIndex()));
+        for (double k = 0; k <= site.river.getEndIndex(); k += 8) bounds.expandToInclude(site.river.extractPoint(k));
         bounds.expandBy(680);
         for (int i = 0; works == null && survey.joinsVanilla() && i < count; i++) {
-            if (!bounds.contains(x(i), z(i))) {
-                riverDistance[i] = 1000;
-                riverLevel[i] = (float) outlet;
-                continue;
-            }
+            if (!bounds.contains(x(i), z(i))) { riverDistance[i] = 1000; riverLevel[i] = (float) outlet; continue; }
             var point = new Coordinate(x(i), z(i));
             double along = site.river.project(point);
             riverDistance[i] = (float) site.river.extractPoint(along).distance(point);
@@ -145,103 +128,59 @@ final class ReliefSurface {
         var park = new IndexedPointInAreaLocator(site.park);
         for (int i = 0; i < count; i++) {
             double x = x(i), z = z(i), r = Math.hypot(x, z);
-            if (r > survey.radius() && nativeWet[i]) {
-                water[i] = vanilla[i];
-            } else if (r <= survey.radius() && wet(x, z)) {
-                water[i] = (float) wetHeight(x, z);
-            }
-            if (Float.isFinite(water[i])) {
-                shoreDistance[i] = 0;
-                nearestWet[i] = i;
-            }
+            if (r > survey.radius() && nativeWet[i]) water[i] = vanilla[i];
+            else if (r <= survey.radius() && wet(x, z)) water[i] = (float) wetHeight(x, z);
+            if (Float.isFinite(water[i])) { shoreDistance[i] = 0; nearestWet[i] = i; }
             var point = new Coordinate(x, z);
-            if (park.locate(point) != Location.EXTERIOR) {
-                zone[i] = (byte) zones.indexOf("park");
-            } else {
+            if (park.locate(point) != Location.EXTERIOR) zone[i] = (byte) zones.indexOf("park");
+            else {
                 zone[i] = -1;
                 for (int d = 0; d < districts.size(); d++) {
-                    if (districts.get(d).locate(point) != Location.EXTERIOR) {
-                        zone[i] = (byte) d;
-                        break;
-                    }
+                    if (districts.get(d).locate(point) != Location.EXTERIOR) { zone[i] = (byte) d; break; }
                 }
             }
         }
         flattenDistricts();
         findShores();
         for (int i = 0; i < count; i++) {
-            if (!Float.isFinite(water[i]) && shoreDistance[i] <= STEP + .01 && !nativeRim(i)) {
-                bank[i] = (float) (water[nearestWet[i]] + BANK_MARGIN);
-            }
+            if (!Float.isFinite(water[i]) && shoreDistance[i] <= STEP + .01 && !nativeRim(i)) bank[i] = (float) (water[nearestWet[i]] + BANK_MARGIN);
             target[i] = (float) design(i);
         }
     }
 
     private void flattenDistricts() {
-        int dense = zones.indexOf(SketchSite.DENSE);
-        int retail = zones.indexOf(SketchSite.RETAIL);
+        int dense = zones.indexOf(SketchSite.DENSE), retail = zones.indexOf(SketchSite.RETAIL), half = 18;
         float[] crosses = new float[flatDistrict.length];
-        // Box-filter the district mask in both directions to feather the flat districts' edges.
-        int half = 18;
         for (int row = 0; row < width; row++) {
-            int start = row * width;
-            int sum = 0;
+            int start = row * width, sum = 0;
             for (int col = -half; col < width; col++) {
-                if (col + half < width) {
-                    byte add = zone[start + col + half];
-                    sum += add == dense || add == retail ? 1 : 0;
-                }
-                if (col - half - 1 >= 0) {
-                    byte remove = zone[start + col - half - 1];
-                    sum -= remove == dense || remove == retail ? 1 : 0;
-                }
-                if (col >= 0) {
-                    crosses[start + col] = sum / (float) (2 * half + 1);
-                }
+                if (col + half < width) { byte a = zone[start + col + half]; sum += a == dense || a == retail ? 1 : 0; }
+                if (col - half - 1 >= 0) { byte r = zone[start + col - half - 1]; sum -= r == dense || r == retail ? 1 : 0; }
+                if (col >= 0) crosses[start + col] = sum / (float) (2 * half + 1);
             }
         }
         for (int col = 0; col < width; col++) {
             double sum = 0;
             for (int row = -half; row < width; row++) {
-                if (row + half < width) {
-                    sum += crosses[(row + half) * width + col];
-                }
-                if (row - half - 1 >= 0) {
-                    sum -= crosses[(row - half - 1) * width + col];
-                }
-                if (row >= 0) {
-                    flatDistrict[row * width + col] = (float) smooth(sum / (2 * half + 1));
-                }
+                if (row + half < width) sum += crosses[(row + half) * width + col];
+                if (row - half - 1 >= 0) sum -= crosses[(row - half - 1) * width + col];
+                if (row >= 0) flatDistrict[row * width + col] = (float) smooth(sum / (2 * half + 1));
             }
         }
     }
 
     private void findShores() {
-        for (int i = 0; i < water.length; i++) {
-            approach(i, -1, 0);
-            approach(i, -1, -1);
-            approach(i, 0, -1);
-            approach(i, 1, -1);
-        }
-        for (int i = water.length - 1; i >= 0; i--) {
-            approach(i, 1, 0);
-            approach(i, 1, 1);
-            approach(i, 0, 1);
-            approach(i, -1, 1);
-        }
+        int[][] fwd = {{-1, 0}, {-1, -1}, {0, -1}, {1, -1}}, bwd = {{1, 0}, {1, 1}, {0, 1}, {-1, 1}};
+        for (int i = 0; i < water.length; i++) for (int[] d : fwd) approach(i, d[0], d[1]);
+        for (int i = water.length - 1; i >= 0; i--) for (int[] d : bwd) approach(i, d[0], d[1]);
     }
 
     private void approach(int i, int dx, int dz) {
         int col = i % width + dx, row = i / width + dz;
-        if (col < 0 || row < 0 || col >= width || row >= width) {
-            return;
-        }
+        if (col < 0 || row < 0 || col >= width || row >= width) return;
         int other = row * width + col;
         float distance = shoreDistance[other] + (dx == 0 || dz == 0 ? STEP : 11.314f);
-        if (distance < shoreDistance[i]) {
-            shoreDistance[i] = distance;
-            nearestWet[i] = nearestWet[other];
-        }
+        if (distance < shoreDistance[i]) { shoreDistance[i] = distance; nearestWet[i] = nearestWet[other]; }
     }
 
     private double design(int i) {

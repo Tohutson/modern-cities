@@ -123,10 +123,7 @@ final class ReliefColumns {
         markZones(coarse);
         levelShallows();
         checkNativeBanks();
-        if (widen()) {
-            markZones(coarse);
-            levelShallows();
-        }
+        if (widen()) { markZones(coarse); levelShallows(); }
         blendConflicts.clear();
         int[] bank = fitRing();
         for (int attempt = 0; !blendConflicts.isEmpty() && attempt < 3 && widen(); attempt++) {
@@ -155,33 +152,23 @@ final class ReliefColumns {
     private void levelShallows() {
         waterRepairs.clear();
         for (int i : ring) {
-            if ((zone[i] != RING && zone[i] != RIM) || wet[i] != 61 || edge(i)) {
-                continue;
-            }
+            if ((zone[i] != RING && zone[i] != RIM) || wet[i] != 61 || edge(i)) continue;
             int lo = 62, hi = 61;
             for (int j : new int[]{i - 1, i + 1, i - width, i + width}) {
-                if (wet[j] != MISSING) {
-                    lo = Math.min(lo, wet[j]);
-                    hi = Math.max(hi, wet[j]);
-                }
+                if (wet[j] != MISSING) { lo = Math.min(lo, wet[j]); hi = Math.max(hi, wet[j]); }
             }
-            if (lo == 62 && hi == 62) {
-                waterRepairs.add(issue("inboard shallow lip", i, i, wet[i], hi));
-            }
+            if (lo == 62 && hi == 62) waterRepairs.add(issue("inboard shallow lip", i, i, wet[i], hi));
         }
         if (surface.works != null) levelJoinedPockets();
-        for (var repair : waterRepairs) {
-            wet[index(repair.x(), repair.z())] = (short) repair.limit();
-        }
+        for (var repair : waterRepairs) wet[index(repair.x(), repair.z())] = (short) repair.limit();
     }
 
     private void levelJoinedPockets() {
         var visited = new HashSet<Integer>();
         for (int start : ring) {
             if (zone[start] != RING || wet[start] == MISSING || wet[start] == 62 || !visited.add(start)) continue;
-            var queue = new ArrayDeque<Integer>();
+            var queue = new ArrayDeque<Integer>(List.of(start));
             var pocket = new ArrayList<Integer>();
-            queue.add(start);
             boolean joinsCity = false, nativeEdge = false;
             while (!queue.isEmpty()) {
                 int i = queue.removeFirst();
@@ -189,11 +176,8 @@ final class ReliefColumns {
                 nativeEdge |= zone[i] >= RIM || edge(i);
                 for (int j : new int[]{i - 1, i + 1, i - width, i + width}) {
                     if (j < 0 || j >= wet.length || wet[j] == MISSING) continue;
-                    if (wet[j] == 62) {
-                        joinsCity |= zone[j] == INSIDE;
-                    } else if (zone[j] >= RING && visited.add(j)) {
-                        queue.add(j);
-                    }
+                    if (wet[j] == 62) joinsCity |= zone[j] == INSIDE;
+                    else if (zone[j] >= RING && visited.add(j)) queue.add(j);
                 }
             }
             if (joinsCity && !nativeEdge) {
@@ -204,13 +188,9 @@ final class ReliefColumns {
 
     private void checkNativeBanks() {
         for (int i : ring) {
-            if (active(i) && edge(i)) {
-                int nativeHeight = nativeColumns[i] >> 1;
-                int bank = bank(i);
-                if (bank != MISSING && nativeHeight < bank - 1) {
-                    blendConflicts.add(issue("native bank below water", i, i, nativeHeight, bank - 1));
-                }
-            }
+            if (!active(i) || !edge(i)) continue;
+            int nativeHeight = nativeColumns[i] >> 1, bank = bank(i);
+            if (bank != MISSING && nativeHeight < bank - 1) blendConflicts.add(issue("native bank below water", i, i, nativeHeight, bank - 1));
         }
     }
 
@@ -243,28 +223,20 @@ final class ReliefColumns {
     }
 
     private void fillCity() {
-        // Scan the original polygon boundaries at each column centre, including all holes.
         raster(surface.waterGeometry, (x, z) -> {
-            if (x * x + z * z <= radius * radius) {
-                wet[index(x, z)] = (short) Math.floor(surface.wetHeight(x, z) + 1e-7);
-            }
+            if (x * x + z * z <= radius * radius) wet[index(x, z)] = (short) Math.floor(surface.wetHeight(x, z) + 1e-7);
         });
         if (surface.works != null) {
             for (int i : ring) {
                 if (nativeColumns[i] == MISSING || !cityFringe(i)) continue;
-                short nativeWater = (nativeColumns[i] & 1) == 0 ? MISSING
-                        : (short) surface.wetHeight(x(i), z(i));
+                short nativeWater = (nativeColumns[i] & 1) == 0 ? MISSING : (short) surface.wetHeight(x(i), z(i));
                 if ((nativeWater == MISSING) != (wet[i] == MISSING)) boundaryCorrections++;
                 wet[i] = nativeWater;
             }
         }
         for (int k = 0; k < ranges.size(); k++) {
             short id = (short) (k + 1);
-            raster(ranges.get(k).polygon(), (x, z) -> {
-                if (x * x + z * z <= radius * radius) {
-                    face[index(x, z)] = id;
-                }
-            });
+            raster(ranges.get(k).polygon(), (x, z) -> { if (x * x + z * z <= radius * radius) face[index(x, z)] = id; });
         }
     }
 
@@ -274,51 +246,30 @@ final class ReliefColumns {
         Arrays.fill(banks, MISSING);
         for (int p = 0; p < ring.length; p++) {
             int i = ring[p];
-            if (!active(i)) {
-                continue;
-            }
-            int bank = bank(i);
-            banks[p] = bank;
+            if (!active(i)) continue;
+            banks[p] = bank(i);
             boolean fixed = zone[i] == OUTSIDE || edge(i) || (zone[i] == INSIDE
-                    && (face[i] > 0 || zone[i - 1] == 0 || zone[i + 1] == 0
-                    || zone[i - width] == 0 || zone[i + width] == 0));
-            if (fixed && zone[i] != INSIDE) {
-                height[i] = (short) (nativeColumns[i] >> 1);
-            }
+                    && (face[i] > 0 || zone[i - 1] == 0 || zone[i + 1] == 0 || zone[i - width] == 0 || zone[i + width] == 0));
+            if (fixed && zone[i] != INSIDE) height[i] = (short) (nativeColumns[i] >> 1);
             floor[i] = fixed ? height[i] : MISSING;
             ceiling[i] = (short) (fixed ? height[i] : INFINITY);
         }
         relax(ceiling, false);
         for (int p = 0; p < ring.length; p++) {
             int i = ring[p];
-            if (active(i)) {
-                floor[i] = (short) Math.max(floor[i], Math.min(banks[p], ceiling[i]));
-            }
+            if (active(i)) floor[i] = (short) Math.max(floor[i], Math.min(banks[p], ceiling[i]));
         }
         relax(floor, true);
         for (int i : ring) {
-            if (!active(i)) {
-                continue;
-            }
-            if (floor[i] > ceiling[i]) {
-                blendConflicts.add(issue("fixed blend bounds", i, i, floor[i], ceiling[i]));
-            } else {
-                height[i] = (short) Math.clamp(height[i], floor[i], ceiling[i]);
-            }
+            if (!active(i)) continue;
+            if (floor[i] > ceiling[i]) blendConflicts.add(issue("fixed blend bounds", i, i, floor[i], ceiling[i]));
+            else height[i] = (short) Math.clamp(height[i], floor[i], ceiling[i]);
         }
-        // A second pair of envelopes smooths the feasible target without moving its hard bounds.
         if (blendConflicts.isEmpty()) {
-            for (int i : ring) {
-                floor[i] = height[i];
-                ceiling[i] = height[i];
-            }
+            for (int i : ring) { floor[i] = height[i]; ceiling[i] = height[i]; }
             relax(floor, true);
             relax(ceiling, false);
-            for (int i : ring) {
-                if (active(i)) {
-                    height[i] = (short) Math.floorDiv(floor[i] + ceiling[i], 2);
-                }
-            }
+            for (int i : ring) if (active(i)) height[i] = (short) Math.floorDiv(floor[i] + ceiling[i], 2);
         }
         checkNativeBanks();
         return banks;
@@ -328,27 +279,18 @@ final class ReliefColumns {
         boolean changed;
         do {
             changed = false;
-            for (int i : ring) {
-                changed |= relaxAt(levels, lower, i, -1, -width);
-            }
-            for (int p = ring.length - 1; p >= 0; p--) {
-                changed |= relaxAt(levels, lower, ring[p], 1, width);
-            }
+            for (int i : ring) changed |= relaxAt(levels, lower, i, -1, -width);
+            for (int p = ring.length - 1; p >= 0; p--) changed |= relaxAt(levels, lower, ring[p], 1, width);
         } while (changed);
     }
 
     private boolean relaxAt(short[] levels, boolean lower, int i, int dx, int dz) {
-        if (!active(i)) {
-            return false;
-        }
+        if (!active(i)) return false;
         int old = levels[i], next = old;
-        for (int j = i + dx; ; j = i + dz) {
+        for (int j : new int[]{i + dx, i + dz}) {
             if (linked(i, j)) {
                 int allowance = rise(i, j);
                 next = lower ? Math.max(next, levels[j] - allowance) : Math.min(next, levels[j] + allowance);
-            }
-            if (j == i + dz) {
-                break;
             }
         }
         levels[i] = (short) next;
@@ -385,35 +327,25 @@ final class ReliefColumns {
         int rim = 0, matches = 0, pairs = 0, ringBanks = 0, bankErrors = 0;
         for (int p = 0; p < ring.length; p++) {
             int i = ring[p];
-            if (zone[i] == OUTSIDE || zone[i] == 0) {
-                continue;
-            }
+            if (zone[i] == OUTSIDE || zone[i] == 0) continue;
             if (edge(i)) {
                 rim++;
-                if ((wet[i] != MISSING ? wet[i] : height[i]) == nativeColumns[i] >> 1) {
-                    matches++;
-                } else {
-                    blendConflicts.add(issue("native rim height", i, i, height[i], nativeColumns[i] >> 1));
-                }
+                if ((wet[i] != MISSING ? wet[i] : height[i]) == nativeColumns[i] >> 1) matches++;
+                else blendConflicts.add(issue("native rim height", i, i, height[i], nativeColumns[i] >> 1));
             }
             if (zone[i] != INSIDE && wet[i] == MISSING && banks[p] != MISSING) {
                 ringBanks++;
                 if (height[i] < banks[p]) {
-                    if (!edge(i)) {
-                        walls.add(new Wall(x(i), z(i), height[i], banks[p]));
-                    } else if (banks[p] - height[i] > 1) {
-                        bankErrors++;
-                    }
+                    if (!edge(i)) walls.add(new Wall(x(i), z(i), height[i], banks[p]));
+                    else if (banks[p] - height[i] > 1) bankErrors++;
                 }
             }
             if (active(i) && zone[i] != INSIDE) {
                 pairs += checkPair(i, i + 1) + checkPair(i, i + width);
-                if (zone[i - 1] == OUTSIDE) pairs += checkPair(i, i - 1);
+                if (zone[i - 1] == OUTSIDE || zone[i - 1] == INSIDE) pairs += checkPair(i, i - 1);
                 if (zone[i - width] == OUTSIDE || zone[i - width] == INSIDE) pairs += checkPair(i, i - width);
-                if (zone[i - 1] == INSIDE) pairs += checkPair(i, i - 1);
             }
         }
-
         int blocks = 0, blockErrors = 0, cityBanks = 0, wetCount = 0, waterPairs = 0, waterSteps = 0, masks = 0;
         int highBanks = 0, weirColumns = 0;
         double tallestBank = 0, lowestWeirCrest = Double.POSITIVE_INFINITY;
@@ -425,32 +357,21 @@ final class ReliefColumns {
             for (int x = -extent + 1; x < extent; x++) {
                 int i = index(x, z);
                 boolean city = x * x + z * z <= radius * radius;
-                if (!city && zone[i] != RING && zone[i] != RIM) {
-                    continue;
-                }
+                if (!city && zone[i] != RING && zone[i] != RIM) continue;
                 if (wet[i] != MISSING) {
                     wetCount++;
-                    for (int side = 0; side < 4; side++) {
-                        int j = i + switch (side) { case 0 -> 1; case 1 -> width; case 2 -> -1; default -> -width; };
-                        if (wet[j] == MISSING || (j < i && zone[j] != OUTSIDE)) {
-                            continue;
-                        }
+                    for (int j : new int[]{i + 1, i + width, i - 1, i - width}) {
+                        if (wet[j] == MISSING || (j < i && zone[j] != OUTSIDE)) continue;
                         waterPairs++;
                         int delta = Math.abs(wet[i] - wet[j]);
-                        // One block is the discrete downstream step of the designed river.
-                        if (surface.works == null && delta == 1 && city && surface.riverFall(x, z, x(j), z(j))) {
-                            waterSteps++;
-                        } else if (delta > 0) {
-                            waterConflicts.add(issue("water level discontinuity", i, j, wet[i], wet[j]));
-                        }
+                        if (surface.works == null && delta == 1 && city && surface.riverFall(x, z, x(j), z(j))) waterSteps++;
+                        else if (delta > 0) waterConflicts.add(issue("water level discontinuity", i, j, wet[i], wet[j]));
                     }
                 }
                 if (city && nativeColumns[i] != MISSING && (surface.works == null
                         ? wet[i] == MISSING && (nativeColumns[i] & 1) != 0
-                        : (wet[i] == MISSING) != ((nativeColumns[i] & 1) == 0))) {
-                    masks++;
-                }
-                int exact = wet[i] == MISSING ? height[i] * 2 : wet[i] * 2;
+                        : (wet[i] == MISSING) != ((nativeColumns[i] & 1) == 0))) masks++;
+                int exact = (wet[i] == MISSING ? height[i] : wet[i]) * 2;
                 boolean weir = false;
                 if (city && wet[i] == MISSING) {
                     double ground = ReliefSurface.interpolate(surface, coarse, x, z);
@@ -462,9 +383,7 @@ final class ReliefColumns {
                         ground = Math.clamp(Math.max(shore, ground), range.low(), range.high());
                         if (ground < range.low() || ground > range.high()) blockErrors++;
                         if (shore > range.high()) walls.add(new Wall(x, z, ground, shore));
-                    } else {
-                        ground = Math.max(ground, shore);
-                    }
+                    } else ground = Math.max(ground, shore);
                     if (zone[i] == INSIDE && face[i] == 0) ground = Math.max(height[i], shore);
                     if (surface.works != null && shore != MISSING) {
                         double top = shore + 4;
@@ -476,8 +395,7 @@ final class ReliefColumns {
                         if (exposed > 5) {
                             highBanks++;
                             long tile = ((long) Math.floorDiv(x, 100) << 32) | (Math.floorDiv(z, 100) & 0xffffffffL);
-                            String rule = zone[i] != 0 ? "blend bank" : "block frontage above shore apron";
-                            var issue = issue(rule, i, i, exposed, 5);
+                            var issue = issue(zone[i] != 0 ? "blend bank" : "block frontage above shore apron", i, i, exposed, 5);
                             highBankHotspots.merge(tile, issue, (a, b) -> a.actual() >= b.actual() ? a : b);
                         }
                         tallestBank = Math.max(tallestBank, exposed);
@@ -495,24 +413,18 @@ final class ReliefColumns {
                     fittedSamples[sample] = exact / 2f;
                     surface.water[sample] = wet[i] == MISSING ? Float.NaN : wet[i];
                 }
-                if (export != null) {
-                    int nativeHeight = nativeColumns[i] == MISSING ? exact / 2 : nativeColumns[i] >> 1;
-                    export.accept(x, z, exact, wet[i], nativeHeight, weir);
-                }
+                if (export != null) export.accept(x, z, exact, wet[i], nativeColumns[i] == MISSING ? exact / 2 : nativeColumns[i] >> 1, weir);
                 bytes[used++] = (byte) (exact >> 8);
                 bytes[used++] = (byte) exact;
                 bytes[used++] = (byte) (wet[i] == MISSING ? 0 : 1);
             }
             digest.update(bytes, 0, used);
         }
-        for (var wall : walls) {
-            digest.update(wall.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        }
+        for (var wall : walls) digest.update(wall.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
         if (fittedSamples != null) System.arraycopy(fittedSamples, 0, coarse, 0, coarse.length);
         for (int i = 0; i < coarse.length; i++) {
             int j = index(surface.x(i), surface.z(i));
-            if (j < 0 || j >= zone.length) continue;
-            if (zone[j] >= RING && zone[j] <= OUTSIDE) {
+            if (j >= 0 && j < zone.length && zone[j] >= RING && zone[j] <= OUTSIDE) {
                 coarse[i] = height[j];
                 surface.water[i] = wet[j] == MISSING ? Float.NaN : wet[j];
             }
