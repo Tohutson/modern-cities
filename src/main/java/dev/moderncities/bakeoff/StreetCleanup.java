@@ -89,27 +89,20 @@ final class StreetCleanup {
     private List<Road> stubs() {
         var result = new ArrayList<Road>();
         var index = new STRtree();
-        for (Road road : roads) index.insert(road.path().getEnvelopeInternal(), road);
+        roads.forEach(r -> index.insert(r.path().getEnvelopeInternal(), r));
         for (Road road : roads) {
             boolean first = nodes.get(road.start()).size() == 1 && !site.outlet(road.start());
             boolean last = nodes.get(road.end()).size() == 1 && !site.outlet(road.end());
             if (crossings.contains(road) || !first && !last) continue;
             var end = first ? road.start() : road.end();
             double length = road.path().getLength();
-            if (road.type() != RoadClass.LOCAL || !site.postwar(end) || length < site.m(35)) {
-                result.add(road);
-                continue;
-            }
-            // Require room for at least one lot along the final 20 m of frontage.
+            if (road.type() != RoadClass.LOCAL || !site.postwar(end) || length < site.m(35)) { result.add(road); continue; }
             var path = new LengthIndexedLine(road.path());
             var frontage = first ? path.extractLine(0, site.m(20)) : path.extractLine(length - site.m(20), length);
             var search = new Envelope(frontage.getEnvelopeInternal());
             search.expandBy(site.m(15));
             for (Object item : index.query(search)) {
-                if (item != road && ((Road) item).path().isWithinDistance(frontage, site.m(15))) {
-                    result.add(road);
-                    break;
-                }
+                if (item != road && ((Road) item).path().isWithinDistance(frontage, site.m(15))) { result.add(road); break; }
             }
         }
         result.sort(Comparator.comparingDouble(road -> road.path().getLength()));
@@ -123,8 +116,7 @@ final class StreetCleanup {
     }
 
     private List<Road> shortMain() {
-        return roads.stream().filter(this::isShortMain)
-                .sorted(Comparator.comparingDouble(road -> road.path().getLength())).toList();
+        return roads.stream().filter(this::isShortMain).sorted(Comparator.comparingDouble(r -> r.path().getLength())).toList();
     }
 
     private boolean isShortMain(Road road) {
@@ -133,8 +125,7 @@ final class StreetCleanup {
     }
 
     private boolean combineJunctions(Road link, Coordinate from, Coordinate into) {
-        if (site.outlet(from) || site.outlet(into)
-                || nodes.get(from).stream().anyMatch(crossings::contains)
+        if (site.outlet(from) || site.outlet(into) || nodes.get(from).stream().anyMatch(crossings::contains)
                 || nodes.get(into).stream().anyMatch(crossings::contains)) return false;
         var old = List.copyOf(nodes.get(from));
         var nearby = roads.stream().filter(other -> !old.contains(other)).toList();
@@ -143,20 +134,15 @@ final class StreetCleanup {
             if (arm == link) continue;
             if (opposite(arm, from).equals2D(into)) return false;
             var points = arm.path().getCoordinates().clone();
-            int tip = from.equals2D(arm.start()) ? 0 : points.length - 1;
-            int adjacent = tip == 0 ? 1 : tip - 1;
+            int tip = from.equals2D(arm.start()) ? 0 : points.length - 1, adjacent = tip == 0 ? 1 : tip - 1;
             if (!site.dry(points[adjacent], into)) return false;
             points[tip] = into;
             LineString path = line(points);
-            if (!path.isSimple() || crossesAny(path, replacements)
-                    || crossesAny(path, nearby)) return false;
+            if (!path.isSimple() || crossesAny(path, replacements) || crossesAny(path, nearby)) return false;
             replacements.add(new Road(path, arm.type(), false));
         }
         old.forEach(this::detach);
-        for (Road road : replacements) {
-            roads.add(road);
-            attach(road);
-        }
+        replacements.forEach(r -> { roads.add(r); attach(r); });
         return true;
     }
 
@@ -183,22 +169,15 @@ final class StreetCleanup {
         if (crossings.contains(road) || road.type().ordinal() < keep.type().ordinal()
                 || protectedEnd(road, road.start()) || protectedEnd(road, road.end())) return false;
         double reach = road.path().getLength() * 2.5 + site.m(90);
-        var pending = new ArrayDeque<Coordinate>();
-        Set<Coordinate> seen = new HashSet<>();
-        pending.add(road.start());
-        seen.add(road.start());
+        var pending = new ArrayDeque<>(List.of(road.start()));
+        Set<Coordinate> seen = new HashSet<>(List.of(road.start()));
         while (!pending.isEmpty()) {
             Coordinate point = pending.removeFirst();
-            if (point.equals2D(road.end())) {
-                detach(road);
-                return true;
-            }
+            if (point.equals2D(road.end())) { detach(road); return true; }
             for (Road other : nodes.get(point)) {
                 if (other == road || crossings.contains(other)) continue;
                 var next = opposite(other, point);
-                if (next.distance(road.start()) + next.distance(road.end()) <= reach && seen.add(next)) {
-                    pending.addLast(next);
-                }
+                if (next.distance(road.start()) + next.distance(road.end()) <= reach && seen.add(next)) pending.addLast(next);
             }
         }
         return false;
@@ -208,13 +187,10 @@ final class StreetCleanup {
         if (road.type() == RoadClass.LOCAL) return false;
         var arms = nodes.get(point);
         if (!site.outlet(point) && arms.stream().noneMatch(crossings::contains)) return false;
-        return arms.stream().noneMatch(other -> other != road && !crossings.contains(other)
-                && other.type().ordinal() <= road.type().ordinal());
+        return arms.stream().noneMatch(o -> o != road && !crossings.contains(o) && o.type().ordinal() <= road.type().ordinal());
     }
 
-    private static Coordinate opposite(Road road, Coordinate at) {
-        return road.start().equals2D(at) ? road.end() : road.start();
-    }
+    private static Coordinate opposite(Road road, Coordinate at) { return road.start().equals2D(at) ? road.end() : road.start(); }
 
     private List<Parallel> parallels() {
         var chords = new ArrayList<Chord>();

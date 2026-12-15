@@ -83,29 +83,20 @@ final class GrownHistory {
     }
 
     private void foundingGrid(double angle) {
-        // Rows carry through the district edge. Dry parcel streets give cut rows a cross street
-        // on their own bank without forcing a crossing or a diagonal shortcut.
-        Geometry core = site.districts.get(DENSE).area();
-        Geometry frame = core.buffer(site.m(200), 4);
+        Geometry core = site.districts.get(DENSE).area(), frame = core.buffer(site.m(200), 4);
         Geometry dry = intersection(frame, site.safe);
         var bankDistance = new IndexedFacetDistance(site.water);
         for (Polygon parcel : polygons(dry)) {
             for (Polygon inset : polygons(parcel.buffer(-site.m(24), 4))) {
-                LineString outline = inset.getExteriorRing();
-                var smoothed = (LineString) DouglasPeuckerSimplifier.simplify(outline, site.m(12));
+                var smoothed = (LineString) DouglasPeuckerSimplifier.simplify(inset.getExteriorRing(), site.m(12));
                 var nearBank = new ArrayList<Coordinate>();
                 for (int i = 1; i < smoothed.getNumPoints(); i++) {
-                    Coordinate a = smoothed.getCoordinateN(i - 1);
-                    Coordinate b = smoothed.getCoordinateN(i);
-                    var centre = GEOMETRY.createPoint(new Coordinate((a.x+b.x)/2, (a.y+b.y)/2));
+                    Coordinate a = smoothed.getCoordinateN(i - 1), b = smoothed.getCoordinateN(i);
+                    var centre = GEOMETRY.createPoint(new Coordinate((a.x + b.x) / 2, (a.y + b.y) / 2));
                     if (bankDistance.isWithinDistance(centre, site.m(90)) && site.dry(a, b)) {
-                        if (nearBank.isEmpty()) {
-                            nearBank.add(a);
-                        }
+                        if (nearBank.isEmpty()) nearBank.add(a);
                         nearBank.add(b);
-                    } else {
-                        addBank(nearBank);
-                    }
+                    } else addBank(nearBank);
                 }
                 addBank(nearBank);
             }
@@ -116,37 +107,24 @@ final class GrownHistory {
     private void addBank(List<Coordinate> points) {
         if (points.size() >= 2) {
             var bank = line(points.toArray(Coordinate[]::new));
-            if (bank.getLength() >= site.m(85)) {
-                network.add(RoadClass.COLLECTOR, bank);
-            }
+            if (bank.getLength() >= site.m(85)) network.add(RoadClass.COLLECTOR, bank);
         }
         points.clear();
     }
 
-    /** Adds a multi-segment ring arterial around the city core to tie outer radials together. */
     private void ringArterial(Coordinate centre, double startAngle, double ringRadius) {
         int segments = 28;
         var ring = new Coordinate[segments + 1];
-        for (int i = 0; i <= segments; i++) {
-            double theta = startAngle + i * Math.TAU / segments;
-            ring[i] = move(centre, theta, ringRadius);
-        }
+        for (int i = 0; i <= segments; i++) ring[i] = move(centre, startAngle + i * Math.TAU / segments, ringRadius);
         for (LineString arc : site.clip(line(ring), site.safe, site.prepared)) {
             if (arc.getLength() < site.m(18)) continue;
-            if (!network.repair) {
-                network.add(RoadClass.ARTERIAL, arc);
-                continue;
-            }
+            if (!network.repair) { network.add(RoadClass.ARTERIAL, arc); continue; }
             if (network.place(List.of(new Road(arc, RoadClass.ARTERIAL, false)))) continue;
-            // Fall back to shorter dry chunks if a single waterfront-parallel section fails placement.
             var indexed = new LengthIndexedLine(arc);
-            double total = arc.getLength();
-            double step = site.m(350);
+            double total = arc.getLength(), step = site.m(350);
             for (double start = 0; start < total; start += step) {
                 double end = Math.min(total, start + step);
-                if (end - start < site.m(18)) continue;
-                var chunk = (LineString) indexed.extractLine(start, end);
-                network.place(List.of(new Road(chunk, RoadClass.ARTERIAL, false)));
+                if (end - start >= site.m(18)) network.place(List.of(new Road((LineString) indexed.extractLine(start, end), RoadClass.ARTERIAL, false)));
             }
         }
     }
@@ -155,36 +133,27 @@ final class GrownHistory {
         var bounds = parcel.getEnvelopeInternal();
         double span = Math.hypot(bounds.getWidth(), bounds.getHeight());
         var collectors = new ArrayList<Proposal>();
-        for (double angle : new double[]{-.15, Math.PI/2 - .15}) {
+        for (double angle : new double[]{-.15, Math.PI / 2 - .15}) {
             int index = 0;
-            for (double shift = -span/2 + site.m(315); shift < span/2; shift += site.m(420), index++) {
+            for (double shift = -span / 2 + site.m(315); shift < span / 2; shift += site.m(420), index++) {
                 RoadClass type = index % 2 == 0 ? RoadClass.ARTERIAL : RoadClass.COLLECTOR;
-                Coordinate anchor = move(bounds.centre(), angle + Math.PI/2, shift);
+                Coordinate anchor = move(bounds.centre(), angle + Math.PI / 2, shift);
                 for (LineString section : site.clip(StreetPatterns.axis(anchor, angle, span), parcel, zone)) {
-                    if (section.getLength() < site.m(type == RoadClass.ARTERIAL ? 220 : 170)) {
-                        continue;
-                    }
+                    if (section.getLength() < site.m(type == RoadClass.ARTERIAL ? 220 : 170)) continue;
                     Coordinate seed = section.getCentroid().getCoordinate();
-                    var forward = new Proposal(seed, angle, section.getLength()*.55, type, zone);
-                    var backward = new Proposal(seed, angle+Math.PI, section.getLength()*.55, type, zone);
-                    if (type == RoadClass.ARTERIAL) {
-                        queue.add(forward);
-                        queue.add(backward);
-                    } else {
-                        collectors.add(forward);
-                        collectors.add(backward);
-                    }
+                    var target = type == RoadClass.ARTERIAL ? queue : collectors;
+                    target.add(new Proposal(seed, angle, section.getLength() * .55, type, zone));
+                    target.add(new Proposal(seed, angle + Math.PI, section.getLength() * .55, type, zone));
                 }
             }
         }
         queue.addAll(collectors);
         for (SketchSite.Bridge bridge : site.bridges) {
-            for (int end : new int[]{0, bridge.axis().getNumPoints()-1}) {
+            for (int end : new int[]{0, bridge.axis().getNumPoints() - 1}) {
                 Coordinate tip = bridge.axis().getCoordinateN(end);
                 if (zone.covers(GEOMETRY.createPoint(tip))) {
-                    Coordinate bank = bridge.axis().getCoordinateN(end == 0 ? 1 : end-1);
-                    double heading = Math.atan2(tip.y-bank.y, tip.x-bank.x);
-                    queue.add(new Proposal(tip, heading, site.m(500), RoadClass.ARTERIAL, zone));
+                    Coordinate bank = bridge.axis().getCoordinateN(end == 0 ? 1 : end - 1);
+                    queue.add(new Proposal(tip, Math.atan2(tip.y - bank.y, tip.x - bank.x), site.m(500), RoadClass.ARTERIAL, zone));
                 }
             }
         }
@@ -320,35 +289,26 @@ final class GrownHistory {
         for (var junction : junctions.entrySet()) {
             Coordinate at = junction.getKey();
             List<Road> legs = junction.getValue();
-            if (legs.size() != 3 || !site.postwar(at)
-                    || legs.stream().anyMatch(road -> road.type() != RoadClass.LOCAL)) {
-                continue;
-            }
-            double[] headings = legs.stream().mapToDouble(road -> outwardBearing(road, at, site.m(15))).toArray();
+            if (legs.size() != 3 || !site.postwar(at) || legs.stream().anyMatch(r -> r.type() != RoadClass.LOCAL)) continue;
+            double[] headings = legs.stream().mapToDouble(r -> outwardBearing(r, at, site.m(15))).toArray();
             for (int i = 0; i < 3; i++) {
-                if (Math.abs(Math.IEEEremainder(headings[(i+1)%3] - headings[(i+2)%3], 2 * Math.PI)) > 2.6
-                        && addBranch(site, nearby, branches, placement, at, headings[i] + Math.PI, site.m(67))) {
-                    break;
-                }
+                if (Math.abs(Math.IEEEremainder(headings[(i + 1) % 3] - headings[(i + 2) % 3], 2 * Math.PI)) > 2.6
+                        && addBranch(site, nearby, branches, placement, at, headings[i] + Math.PI, site.m(67))) break;
             }
         }
         for (Road road : streets) {
             double length = road.path().getLength();
-            if (road.type() != RoadClass.LOCAL || length < site.m(112)) {
-                continue;
-            }
+            if (road.type() != RoadClass.LOCAL || length < site.m(112)) continue;
             var along = new LengthIndexedLine(road.path());
             for (double station = site.m(59); station < length - site.m(52); station += site.m(230)) {
                 Coordinate start = along.extractPoint(station);
-                if (site.postwar(start)) {
-                    var before = along.extractPoint(station - site.m(12));
-                    double heading = Math.atan2(start.y - before.y, start.x - before.x);
-                    double depth = Math.min(site.m(95), length * .48);
-                    if (!addBranch(site, nearby, branches, placement, start, heading + 1.2, depth)
-                            && !addBranch(site, nearby, branches, placement, start, heading - 1.2, depth)
-                            && !addBranch(site, nearby, branches, placement, start, heading + 1.2, depth * .76)) {
-                        addBranch(site, nearby, branches, placement, start, heading - 1.2, depth * .76);
-                    }
+                if (!site.postwar(start)) continue;
+                var before = along.extractPoint(station - site.m(12));
+                double heading = Math.atan2(start.y - before.y, start.x - before.x), depth = Math.min(site.m(95), length * .48);
+                if (!addBranch(site, nearby, branches, placement, start, heading + 1.2, depth)
+                        && !addBranch(site, nearby, branches, placement, start, heading - 1.2, depth)
+                        && !addBranch(site, nearby, branches, placement, start, heading + 1.2, depth * .76)) {
+                    addBranch(site, nearby, branches, placement, start, heading - 1.2, depth * .76);
                 }
             }
         }
@@ -364,26 +324,19 @@ final class GrownHistory {
     }
 
     private static boolean addBranch(SketchSite site, STRtree nearby, List<Road> branches, StreetPlacement placement,
-                                     Coordinate start,
-                                     double heading, double depth) {
+                                     Coordinate start, double heading, double depth) {
         var mid = move(start, heading, depth * .55);
         var end = move(mid, heading + .37, depth * .45);
-        if (!site.postwar(end) || !site.dry(start, mid) || !site.dry(mid, end)) {
-            return false;
-        }
+        if (!site.postwar(end) || !site.dry(start, mid) || !site.dry(mid, end)) return false;
         var path = line(start, mid, end);
         var frontage = line(mid, end);
         var search = new Envelope(path.getEnvelopeInternal());
         search.expandBy(site.m(43));
         for (Object item : nearby.query(search)) {
             Road other = (Road) item;
-            if (other.path().isWithinDistance(frontage, site.m(29)) || other.path().crosses(path)) {
-                return false;
-            }
+            if (other.path().isWithinDistance(frontage, site.m(29)) || other.path().crosses(path)) return false;
         }
-        if (branches.stream().anyMatch(branch -> branch.path().isWithinDistance(path, site.m(43)))) {
-            return false;
-        }
+        if (branches.stream().anyMatch(b -> b.path().isWithinDistance(path, site.m(43)))) return false;
         var branch = new Road(path, RoadClass.LOCAL, false);
         return placement == null ? branches.add(branch) : placement.place(List.of(branch), branches);
     }
@@ -395,37 +348,20 @@ final class GrownHistory {
         for (int pass = 0; pass < 3; pass++) {
             var polygonizer = new Polygonizer();
             var index = new STRtree();
-            for (Road road : result) {
-                polygonizer.add(road.path());
-                index.insert(road.path().getEnvelopeInternal(), road);
-            }
+            for (Road road : result) { polygonizer.add(road.path()); index.insert(road.path().getEnvelopeInternal(), road); }
             var removed = new HashSet<Road>();
             for (Object face : polygonizer.getPolygons()) {
                 Polygon block = (Polygon) face;
                 double width = 2 * block.getArea() / block.getLength();
-                if (width >= site.m(15) || (width >= site.m(12)
-                        && !bank.isWithinDistance(block.getInteriorPoint(), site.m(66)))) {
-                    continue;
-                }
+                if (width >= site.m(15) || (width >= site.m(12) && !bank.isWithinDistance(block.getInteriorPoint(), site.m(66)))) continue;
                 var boundary = PreparedGeometryFactory.prepare(block.getBoundary());
                 var sides = new ArrayList<Road>();
-                index.query(block.getEnvelopeInternal(), item -> {
-                    var road = (Road) item;
-                    if (boundary.covers(road.path())) {
-                        sides.add(road);
-                    }
-                });
-                if (sides.stream().anyMatch(removed::contains)) {
-                    continue;
-                }
-                sides.stream().filter(road -> !road.bridge()
-                                && (road.type() != RoadClass.ARTERIAL || block.getArea() < site.m(45) * site.m(45)))
-                        .max(Comparator.comparingDouble(road -> removalPriority(site, grid, road)))
-                        .ifPresent(removed::add);
+                index.query(block.getEnvelopeInternal(), item -> { if (boundary.covers(((Road) item).path())) sides.add((Road) item); });
+                if (sides.stream().anyMatch(removed::contains)) continue;
+                sides.stream().filter(r -> !r.bridge() && (r.type() != RoadClass.ARTERIAL || block.getArea() < site.m(45) * site.m(45)))
+                        .max(Comparator.comparingDouble(r -> removalPriority(site, grid, r))).ifPresent(removed::add);
             }
-            if (removed.isEmpty()) {
-                break;
-            }
+            if (removed.isEmpty()) break;
             result.removeAll(removed);
         }
         return result;
@@ -434,11 +370,7 @@ final class GrownHistory {
     private static double removalPriority(SketchSite site, double grid, Road road) {
         double heading = Math.atan2(road.end().y - road.start().y, road.end().x - road.start().x);
         boolean axis = Math.abs(Math.IEEEremainder(heading - grid, Math.PI / 2)) < .1;
-        double weight = switch (road.type()) {
-            case LOCAL -> 1;
-            case COLLECTOR -> .65;
-            case ARTERIAL -> .15;
-        };
+        double weight = switch (road.type()) { case LOCAL -> 1; case COLLECTOR -> .65; case ARTERIAL -> .15; };
         return Math.min(road.path().getLength(), site.m(150)) * weight * (axis ? .45 : 1);
     }
 }

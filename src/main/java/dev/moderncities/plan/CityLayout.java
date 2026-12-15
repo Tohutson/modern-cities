@@ -603,22 +603,16 @@ public final class CityLayout {
         Path2D path = new Path2D.Double();
         Point first = block.boundary().getFirst();
         path.moveTo(first.x(), first.z());
-        for (Point point : block.boundary().subList(1, block.boundary().size())) {
-            path.lineTo(point.x(), point.z());
-        }
+        block.boundary().subList(1, block.boundary().size()).forEach(p -> path.lineTo(p.x(), p.z()));
         path.closePath();
         var bounds = path.getBounds();
         for (int dz = bounds.y; dz <= bounds.y + bounds.height; dz++) {
             for (int dx = bounds.x; dx <= bounds.x + bounds.width; dx++) {
-                if (inside(dx, dz) && path.contains(dx, dz)) {
-                    zones[index(dx, dz)] = (byte) block.district().ordinal();
-                }
+                if (inside(dx, dz) && path.contains(dx, dz)) zones[index(dx, dz)] = (byte) block.district().ordinal();
             }
         }
     }
 
-    // Sample the centre once per step along the dominant axis. Every parallel edge
-    // uses that sample, keeping its run lengths and the width of the sidewalk.
     private record StreetRaster(Point start, Point end, double ux, double uz, double length,
             boolean eastWest, double halfWidth) {
         StreetRaster(Street street) {
@@ -630,34 +624,19 @@ public final class CityLayout {
                     street.streetClass().width() / 2.0);
         }
 
-        double along(int x, int z) {
-            return (x - start.x()) * ux + (z - start.z()) * uz;
-        }
-
-        int station(int x, int z) {
-            return eastWest ? x : z;
-        }
+        double along(int x, int z) { return (x - start.x()) * ux + (z - start.z()) * uz; }
+        int station(int x, int z) { return eastWest ? x : z; }
+        int minor(int x, int z) { return eastWest ? z : x; }
+        int offset(double distance) { return (int) Math.round(distance / (eastWest ? Math.abs(ux) : Math.abs(uz))); }
 
         int centre(int station) {
-            double minor = eastWest ? start.z() + (station - start.x()) * uz / ux
-                    : start.x() + (station - start.z()) * ux / uz;
-            return (int) Math.round(minor);
-        }
-
-        int minor(int x, int z) {
-            return eastWest ? z : x;
-        }
-
-        int offset(double distance) {
-            return (int) Math.round(distance / (eastWest ? Math.abs(ux) : Math.abs(uz)));
+            return (int) Math.round(eastWest ? start.z() + (station - start.x()) * uz / ux
+                    : start.x() + (station - start.z()) * ux / uz);
         }
 
         boolean line(int x, int z, int offset, double dash) {
-            int station = station(x, z);
-            int minor = minor(x, z) - offset;
-            if (minor == centre(station)) {
-                return true;
-            }
+            int station = station(x, z), minor = minor(x, z) - offset;
+            if (minor == centre(station)) return true;
             int previous = station - (eastWest ? (int) Math.signum(ux) : (int) Math.signum(uz));
             return minor == centre(previous) && along(x, z) % 7 >= dash;
         }
@@ -666,8 +645,8 @@ public final class CityLayout {
             double along = along(x, z);
             if (along < 0 || along > length) {
                 Point endcap = along < 0 ? start : end;
-                double distance = Math.hypot(x - endcap.x(), z - endcap.z());
-                return distance <= halfWidth ? kind : distance <= halfWidth + 2 ? SIDEWALK : 0;
+                double d = Math.hypot(x - endcap.x(), z - endcap.z());
+                return d <= halfWidth ? kind : d <= halfWidth + 2 ? SIDEWALK : 0;
             }
             int across = Math.abs(minor(x, z) - centre(station(x, z)));
             return across <= offset(halfWidth) ? kind : across <= offset(halfWidth + 2) ? SIDEWALK : 0;
@@ -676,24 +655,16 @@ public final class CityLayout {
 
     private void pave(Street street, byte[] roadClass) {
         var raster = new StreetRaster(street);
-        Point start = raster.start();
-        Point end = raster.end();
-        int kind = street.streetClass().ordinal() + 1;
-        int margin = (int) Math.ceil(raster.halfWidth() + 4);
+        Point start = raster.start(), end = raster.end();
+        int kind = street.streetClass().ordinal() + 1, margin = (int) Math.ceil(raster.halfWidth() + 4);
         for (int dz = (int) Math.floor(Math.min(start.z(), end.z())) - margin; dz <= Math.max(start.z(), end.z()) + margin; dz++) {
             for (int dx = (int) Math.floor(Math.min(start.x(), end.x())) - margin; dx <= Math.max(start.x(), end.x()) + margin; dx++) {
-                if (!inside(dx, dz)) {
-                    continue;
-                }
-                int cover = raster.paving(dx, dz, kind);
-                int cell = index(dx, dz);
+                if (!inside(dx, dz)) continue;
+                int cover = raster.paving(dx, dz, kind), cell = index(dx, dz);
                 if (cover != 0) {
                     roadClass[cell] = (byte) Math.max(roadClass[cell], kind);
-                    if (cover != SIDEWALK) {
-                        paving[cell] = (byte) Math.max(paving[cell] == SIDEWALK ? 0 : paving[cell], cover);
-                    } else if (paving[cell] == 0) {
-                        paving[cell] = SIDEWALK;
-                    }
+                    if (cover != SIDEWALK) paving[cell] = (byte) Math.max(paving[cell] == SIDEWALK ? 0 : paving[cell], cover);
+                    else if (paving[cell] == 0) paving[cell] = SIDEWALK;
                 }
             }
         }
@@ -701,44 +672,29 @@ public final class CityLayout {
 
     private void dressStreets(List<Street> streets) {
         var degrees = new LinkedHashMap<Point, Integer>();
-        for (Street street : streets) {
-            degrees.merge(street.start(), 1, Integer::sum);
-            degrees.merge(street.end(), 1, Integer::sum);
-        }
+        for (Street s : streets) { degrees.merge(s.start(), 1, Integer::sum); degrees.merge(s.end(), 1, Integer::sum); }
         for (Street street : streets) {
             var raster = new StreetRaster(street);
-            Point a = raster.start();
-            Point b = raster.end();
-            double length = raster.length();
-            int kind = street.streetClass().ordinal() + 1;
-            double halfWidth = raster.halfWidth();
-            int verge = (int) Math.ceil(halfWidth + 3);
+            Point a = raster.start(), b = raster.end();
+            double length = raster.length(), halfWidth = raster.halfWidth();
+            int kind = street.streetClass().ordinal() + 1, verge = (int) Math.ceil(halfWidth + 3);
             for (int wz = (int) Math.floor(Math.min(a.z(), b.z())) - verge; wz <= Math.max(a.z(), b.z()) + verge; wz++) {
                 for (int wx = (int) Math.floor(Math.min(a.x(), b.x())) - verge; wx <= Math.max(a.x(), b.x()) + verge; wx++) {
-                    if (!inside(wx, wz) || paving(wx, wz) != kind || junction(wx, wz)) {
-                        continue;
-                    }
+                    if (!inside(wx, wz) || paving(wx, wz) != kind || junction(wx, wz)) continue;
                     double along = raster.along(wx, wz);
-                    int station = raster.station(wx, wz);
-                    int across = raster.minor(wx, wz) - raster.centre(station);
-                    if (along < 2 || along > length - 2 || Math.abs(across) > raster.offset(halfWidth)) {
-                        continue;
-                    }
+                    int across = raster.minor(wx, wz) - raster.centre(raster.station(wx, wz));
+                    if (along < 2 || along > length - 2 || Math.abs(across) > raster.offset(halfWidth)) continue;
                     int cell = index(wx, wz);
                     boolean zebra = degrees.get(a) >= 3 && Math.abs(along - halfWidth - 4) < 1
                             || degrees.get(b) >= 3 && Math.abs(length - along - halfWidth - 4) < 1;
-                    if (zebra && across % 2 == 0) {
-                        dressing[cell] = WHITE_PAINT;
-                    } else if (!zebra && dressing[cell] != WHITE_PAINT && kind >= 2
+                    if (zebra && across % 2 == 0) dressing[cell] = WHITE_PAINT;
+                    else if (!zebra && dressing[cell] != WHITE_PAINT && kind >= 2
                             && along >= halfWidth + 6 && along <= length - halfWidth - 6) {
-                        int median = raster.offset(1);
-                        int lane = raster.offset(3.5);
+                        int median = raster.offset(1), lane = raster.offset(3.5);
                         boolean dash = along % 7 < 4;
                         if (kind == 3 && (raster.line(wx, wz, median, 0) || raster.line(wx, wz, -median, 0))
-                                || kind == 2 && dash && raster.line(wx, wz, 0, 1)) {
-                            dressing[cell] = YELLOW_PAINT;
-                        } else if (kind == 3 && dash
-                                && (raster.line(wx, wz, lane, 1) || raster.line(wx, wz, -lane, 1))) {
+                                || kind == 2 && dash && raster.line(wx, wz, 0, 1)) dressing[cell] = YELLOW_PAINT;
+                        else if (kind == 3 && dash && (raster.line(wx, wz, lane, 1) || raster.line(wx, wz, -lane, 1))) {
                             dressing[cell] = WHITE_PAINT;
                         }
                     }
@@ -747,91 +703,59 @@ public final class CityLayout {
         }
         for (int wz = z - radius; wz <= z + radius; wz++) {
             for (int wx = x - radius; wx <= x + radius; wx++) {
-                if (!inside(wx, wz)) {
-                    continue;
-                }
+                if (!inside(wx, wz)) continue;
                 int cell = index(wx, wz);
                 if (paving[cell] == SIDEWALK && (roadAt(wx - 1, wz) || roadAt(wx + 1, wz)
-                        || roadAt(wx, wz - 1) || roadAt(wx, wz + 1))) {
-                    dressing[cell] = CURB;
-                }
-                if (paving[cell] == 0 && water[cell] != DRY && railDeck(wx, wz) != DRY) {
-                    dressing[cell] = RAIL;
-                }
+                        || roadAt(wx, wz - 1) || roadAt(wx, wz + 1))) dressing[cell] = CURB;
+                if (paving[cell] == 0 && water[cell] != DRY && railDeck(wx, wz) != DRY) dressing[cell] = RAIL;
             }
         }
-        // Fill the wet outside corner of diagonal rail runs so fascia and masonry share faces.
         for (int wz = z - radius; wz <= z + radius; wz++) {
             for (int wx = x - radius; wx <= x + radius; wx++) {
-                if (!inside(wx, wz) || paving(wx, wz) != 0 || water(wx, wz) == DRY || parapet(wx, wz)) {
-                    continue;
-                }
-                int horizontal = Math.max(baseRail(wx - 1, wz), baseRail(wx + 1, wz));
-                int vertical = Math.max(baseRail(wx, wz - 1), baseRail(wx, wz + 1));
-                if (horizontal > water(wx, wz) + 1 && vertical > water(wx, wz) + 1
-                        && Math.abs(horizontal - vertical) <= 1) {
-                    dressing[index(wx, wz)] = RAIL_CORNER;
-                }
+                if (!inside(wx, wz) || paving(wx, wz) != 0 || water(wx, wz) == DRY || parapet(wx, wz)) continue;
+                int h = Math.max(baseRail(wx - 1, wz), baseRail(wx + 1, wz)), v = Math.max(baseRail(wx, wz - 1), baseRail(wx, wz + 1));
+                if (h > water(wx, wz) + 1 && v > water(wx, wz) + 1 && Math.abs(h - v) <= 1) dressing[index(wx, wz)] = RAIL_CORNER;
             }
         }
     }
 
-    private boolean roadAt(int x, int z) {
-        return paving(x, z) > 0 && paving(x, z) < SIDEWALK;
-    }
-
+    private boolean roadAt(int x, int z) { return paving(x, z) > 0 && paving(x, z) < SIDEWALK; }
     public boolean dressed() { return version >= 5; }
     public boolean clipsUnderground() { return version == 5; }
-
-    public int marking(int x, int z) {
-        int value = dressing[index(x, z)];
-        return value >= RAIL ? 0 : value;
-    }
-
+    public int marking(int x, int z) { int v = dressing[index(x, z)]; return v >= RAIL ? 0 : v; }
     public boolean parapet(int x, int z) { return dressing[index(x, z)] >= RAIL; }
 
     public int railDeck(int x, int z) {
         if (dressing[index(x, z)] == RAIL_CORNER) {
-            return Math.min(Math.max(baseRail(x - 1, z), baseRail(x + 1, z)),
-                    Math.max(baseRail(x, z - 1), baseRail(x, z + 1)));
+            return Math.min(Math.max(baseRail(x - 1, z), baseRail(x + 1, z)), Math.max(baseRail(x, z - 1), baseRail(x, z + 1)));
         }
         return baseRailDeck(x, z);
     }
 
-    private int baseRail(int x, int z) {
-        return dressing[index(x, z)] == RAIL ? baseRailDeck(x, z) : DRY;
-    }
+    private int baseRail(int x, int z) { return dressing[index(x, z)] == RAIL ? baseRailDeck(x, z) : DRY; }
 
     private int baseRailDeck(int x, int z) {
-        int deck = Math.max(Math.max(deckAt(x - 1, z), deckAt(x + 1, z)),
-                Math.max(deckAt(x, z - 1), deckAt(x, z + 1)));
+        int deck = Math.max(Math.max(deckAt(x - 1, z), deckAt(x + 1, z)), Math.max(deckAt(x, z - 1), deckAt(x, z + 1)));
         return deck > water(x, z) + 1 ? deck : DRY;
     }
 
-    private int deckAt(int x, int z) {
-        return paving(x, z) == SIDEWALK && water(x, z) != DRY ? ground(x, z) : DRY;
-    }
+    private int deckAt(int x, int z) { return paving(x, z) == SIDEWALK && water(x, z) != DRY ? ground(x, z) : DRY; }
 
     private int[] junctions(List<Street> streets) {
         var nodes = new LinkedHashMap<Point, Junction>();
         for (Street street : streets) {
             for (Point point : List.of(street.start(), street.end())) {
-                nodes.compute(point, (key, node) -> (node == null
-                        ? new Junction(0, 0, Double.POSITIVE_INFINITY) : node).add(street));
+                nodes.compute(point, (k, node) -> (node == null ? new Junction(0, 0, Double.POSITIVE_INFINITY) : node).add(street));
             }
         }
         int[] junctions = new int[paving.length];
         int id = 0;
         for (var entry : nodes.entrySet()) {
             Junction node = entry.getValue();
-            if (node.degree() < 3) {
-                continue;
-            }
+            if (node.degree() < 3) continue;
             Point point = entry.getKey();
             double length = Math.min(node.width() / 2.0 + 2, node.shortest() * 0.36);
-            int reach = (int) Math.ceil(length);
-            int px = (int) Math.round(point.x());
-            int pz = (int) Math.round(point.z());
+            int reach = (int) Math.ceil(length), px = (int) Math.round(point.x()), pz = (int) Math.round(point.z());
             id++;
             for (int z = pz - reach; z <= pz + reach; z++) {
                 for (int x = px - reach; x <= px + reach; x++) {
@@ -857,30 +781,23 @@ public final class CityLayout {
         output.writeInt(z);
         output.writeInt(radius);
         output.writeInt(blend);
-        if (version >= 4) {
-            output.write(rings);
-        }
-
-        for (int index = 0; index < base.length; index++) {
-            output.writeShort(base[index]);
-            output.writeShort(water[index]);
-            output.writeShort(grades[index]);
-            output.writeShort(surface[index]);
+        if (version >= 4) output.write(rings);
+        for (int i = 0; i < base.length; i++) {
+            output.writeShort(base[i]);
+            output.writeShort(water[i]);
+            output.writeShort(grades[i]);
+            output.writeShort(surface[i]);
         }
         output.write(paving);
         output.write(zones);
         output.write(flags);
-        if (dressed()) {
-            output.write(dressing);
-        }
+        if (dressed()) output.write(dressing);
     }
 
     public String sha256() throws IOException {
         try {
             var digest = MessageDigest.getInstance("SHA-256");
-            try (var output = new DataOutputStream(new DigestOutputStream(OutputStream.nullOutputStream(), digest))) {
-                write(output);
-            }
+            try (var output = new DataOutputStream(new DigestOutputStream(OutputStream.nullOutputStream(), digest))) { write(output); }
             return HexFormat.of().formatHex(digest.digest());
         } catch (NoSuchAlgorithmException exception) {
             throw new IllegalStateException(exception);
@@ -889,13 +806,8 @@ public final class CityLayout {
 
     public static CityLayout read(DataInput input) throws IOException {
         int version = input.readInt();
-        if (version < 2 || version > DESIGNED_VERSION) {
-            throw new IOException("Unsupported Modern Cities layout version");
-        }
-        int x = input.readInt();
-        int z = input.readInt();
-        int radius = input.readInt();
-        int blend = input.readInt();
+        if (version < 2 || version > DESIGNED_VERSION) throw new IOException("Unsupported Modern Cities layout version");
+        int x = input.readInt(), z = input.readInt(), radius = input.readInt(), blend = input.readInt();
         boolean replay = version == DESIGNED_VERSION && (Boolean.getBoolean("moderncities.verify.world")
                 || Boolean.getBoolean("moderncities.verify.allowDesignedReplay"));
         if (radius < SiteSelector.MIN_RADIUS || radius > (replay ? SiteSelector.MAX_RADIUS : PRODUCTION_RADIUS_CAP)
@@ -903,187 +815,93 @@ public final class CityLayout {
             throw new IOException("Invalid Modern Cities layout size");
         }
         int oldSurface = version == 2 ? (input.readInt() + 1) * 2 : 0;
-        if (version == 2) {
-            input.readInt(); // The old fixed water datum, already carried by the cells.
-        }
+        if (version == 2) input.readInt();
         byte[] rings = null;
         if (version >= 4) {
             rings = new byte[SiteSelector.EDGE_SAMPLES];
             input.readFully(rings);
             for (byte ring : rings) {
-                if (Byte.toUnsignedInt(ring) < 32 || Byte.toUnsignedInt(ring) > blend) {
-                    throw new IOException("Invalid Modern Cities blend profile");
-                }
+                if (Byte.toUnsignedInt(ring) < 32 || Byte.toUnsignedInt(ring) > blend) throw new IOException("Invalid Modern Cities blend profile");
             }
         }
         var layout = new CityLayout(x, z, radius, blend, version, rings);
-        for (int index = 0; index < layout.base.length; index++) {
-            layout.base[index] = input.readShort();
-            layout.water[index] = input.readShort();
-            layout.grades[index] = input.readShort();
-            layout.surface[index] = version == 2 ? (short) oldSurface : input.readShort();
+        for (int i = 0; i < layout.base.length; i++) {
+            layout.base[i] = input.readShort();
+            layout.water[i] = input.readShort();
+            layout.grades[i] = input.readShort();
+            layout.surface[i] = version == 2 ? (short) oldSurface : input.readShort();
         }
         input.readFully(layout.paving);
         input.readFully(layout.zones);
         input.readFully(layout.flags);
-        if (layout.dressed()) {
-            input.readFully(layout.dressing);
-        }
+        if (layout.dressed()) input.readFully(layout.dressing);
         return layout;
     }
 
-    private int index(int worldX, int worldZ) {
-        return (worldZ - z + extent()) * width + worldX - x + extent();
-    }
-
+    private int index(int worldX, int worldZ) { return (worldZ - z + extent()) * width + worldX - x + extent(); }
     public int x() { return x; }
     public int z() { return z; }
     public int radius() { return radius; }
     public int extent() { return radius + blend; }
-
-    public double distance(int worldX, int worldZ) {
-        return Math.hypot(worldX - x, worldZ - z);
-    }
-
-    public boolean inside(int worldX, int worldZ) {
-        return distanceSquared(worldX, worldZ) <= (long) radius * radius;
-    }
+    public double distance(int worldX, int worldZ) { return Math.hypot(worldX - x, worldZ - z); }
+    public boolean inside(int worldX, int worldZ) { return distanceSquared(worldX, worldZ) <= (long) radius * radius; }
 
     public boolean touches(int worldX, int worldZ) {
         int reach = extent();
         long distance = distanceSquared(worldX, worldZ);
-        if (distance >= (long) reach * reach) {
-            return false;
-        }
-        if (rings == null || distance < (long) (radius + SiteSelector.baseBlend(radius))
-                * (radius + SiteSelector.baseBlend(radius))) {
-            return true;
-        }
+        if (distance >= (long) reach * reach) return false;
+        if (rings == null || distance < (long) (radius + SiteSelector.baseBlend(radius)) * (radius + SiteSelector.baseBlend(radius))) return true;
         double edge = edgeRadius(Math.atan2(worldZ - z, worldX - x));
         return distance < edge * edge;
     }
 
-    public double edgeRadius(double angle) {
-        return radius + (rings == null ? blend : SiteSelector.widthAt(rings, angle));
-    }
+    public double edgeRadius(double angle) { return radius + (rings == null ? blend : SiteSelector.widthAt(rings, angle)); }
 
     public boolean intersects(int minX, int minZ, int maxX, int maxZ) {
-        int nearestX = Math.clamp(x, minX, maxX);
-        int nearestZ = Math.clamp(z, minZ, maxZ);
-        if (touches(nearestX, nearestZ)) {
-            return true;
-        }
-        if (distanceSquared(nearestX, nearestZ) >= (long) extent() * extent()) {
-            return false;
-        }
-        if (rings == null) {
-            return false;
-        }
-        // A locally widened spoke can reach the box even when its closest point is outside.
+        int nearestX = Math.clamp(x, minX, maxX), nearestZ = Math.clamp(z, minZ, maxZ);
+        if (touches(nearestX, nearestZ)) return true;
+        if (distanceSquared(nearestX, nearestZ) >= (long) extent() * extent() || rings == null) return false;
         for (int wz = Math.max(minZ, z - extent()); wz <= Math.min(maxZ, z + extent()); wz++) {
-            for (int wx = Math.max(minX, x - extent()); wx <= Math.min(maxX, x + extent()); wx++) {
-                if (touches(wx, wz)) {
-                    return true;
-                }
-            }
+            for (int wx = Math.max(minX, x - extent()); wx <= Math.min(maxX, x + extent()); wx++) if (touches(wx, wz)) return true;
         }
         return false;
     }
 
     public boolean intersectsChunk(int chunkX, int chunkZ) {
-        int column = chunkX - firstChunkX;
-        int row = chunkZ - firstChunkZ;
-        return column >= 0 && column < chunkColumns && row >= 0 && row < chunkRows
-                && occupiedChunks[row * chunkColumns + column];
+        int col = chunkX - firstChunkX, row = chunkZ - firstChunkZ;
+        return col >= 0 && col < chunkColumns && row >= 0 && row < chunkRows && occupiedChunks[row * chunkColumns + col];
     }
 
-    private long distanceSquared(int worldX, int worldZ) {
-        long dx = (long) worldX - x;
-        long dz = (long) worldZ - z;
-        return dx * dx + dz * dz;
-    }
-
-    public int vanillaHeight(int worldX, int worldZ) {
-        return base[index(worldX, worldZ)];
-    }
-
-    public int water(int worldX, int worldZ) {
-        return touches(worldX, worldZ) ? water[index(worldX, worldZ)] : DRY;
-    }
-
-    public boolean builtWater(int worldX, int worldZ) {
-        return (flags[index(worldX, worldZ)] & BUILT_WATER) != 0;
-    }
-
-    public boolean waterfront(int worldX, int worldZ) {
-        return (flags[index(worldX, worldZ)] & WATERFRONT) != 0;
-    }
-
-    public boolean pier(int worldX, int worldZ) {
-        return legacy() ? Math.floorMod(worldX, 12) < 2 && Math.floorMod(worldZ, 12) < 2
-                : (flags[index(worldX, worldZ)] & PIER) != 0;
-    }
-
-    public int paving(int worldX, int worldZ) {
-        return paving[index(worldX, worldZ)];
-    }
-
-    public District district(int worldX, int worldZ) {
-        return District.values()[zones[index(worldX, worldZ)]];
-    }
-
-    public StreetClass street(int worldX, int worldZ) {
-        int material = paving(worldX, worldZ);
-        return material == 0 || material == SIDEWALK ? null : StreetClass.values()[material - 1];
-    }
-
+    private long distanceSquared(int worldX, int worldZ) { long dx = (long) worldX - x, dz = (long) worldZ - z; return dx * dx + dz * dz; }
+    public int vanillaHeight(int worldX, int worldZ) { return base[index(worldX, worldZ)]; }
+    public int water(int worldX, int worldZ) { return touches(worldX, worldZ) ? water[index(worldX, worldZ)] : DRY; }
+    public boolean builtWater(int worldX, int worldZ) { return (flags[index(worldX, worldZ)] & BUILT_WATER) != 0; }
+    public boolean waterfront(int worldX, int worldZ) { return (flags[index(worldX, worldZ)] & WATERFRONT) != 0; }
+    public boolean pier(int worldX, int worldZ) { return legacy() ? Math.floorMod(worldX, 12) < 2 && Math.floorMod(worldZ, 12) < 2 : (flags[index(worldX, worldZ)] & PIER) != 0; }
+    public int paving(int worldX, int worldZ) { return paving[index(worldX, worldZ)]; }
+    public District district(int worldX, int worldZ) { return District.values()[zones[index(worldX, worldZ)]]; }
+    public StreetClass street(int worldX, int worldZ) { int m = paving(worldX, worldZ); return m == 0 || m == SIDEWALK ? null : StreetClass.values()[m - 1]; }
     public boolean variableBlend() { return version >= 4; }
-
-    public boolean legacy() {
-        return version == 2;
-    }
-
-    public int surface(int x, int z) {
-        return surface[index(x, z)];
-    }
-
-    public int ground(int x, int z) {
-        return Math.floorDiv(surface(x, z) - 1, 2);
-    }
-
-    public boolean halfStep(int x, int z) {
-        return (surface(x, z) & 1) != 0;
-    }
-
-    public boolean rim(int x, int z) {
-        return !touches(x + 1, z) || !touches(x - 1, z) || !touches(x, z + 1) || !touches(x, z - 1);
-    }
+    public boolean legacy() { return version == 2; }
+    public int surface(int x, int z) { return surface[index(x, z)]; }
+    public int ground(int x, int z) { return Math.floorDiv(surface(x, z) - 1, 2); }
+    public boolean halfStep(int x, int z) { return (surface(x, z) & 1) != 0; }
+    public boolean rim(int x, int z) { return !touches(x + 1, z) || !touches(x - 1, z) || !touches(x, z + 1) || !touches(x, z - 1); }
 
     public int permittedRise(int x, int z, int nx, int nz) {
         int nativeRise = Math.abs(vanillaHeight(x, z) - vanillaHeight(nx, nz));
-        if (nativeRise <= 1) {
-            return 1;
-        }
-        boolean nativeRim = version >= 4
-                ? outerRim(x, z) && outerRim(nx, nz)
-                : rim(x, z) && rim(nx, nz);
+        if (nativeRise <= 1) return 1;
+        boolean nativeRim = version >= 4 ? outerRim(x, z) && outerRim(nx, nz) : rim(x, z) && rim(nx, nz);
         return nativeRim ? nativeRise : 1;
     }
 
     private boolean outerRim(int worldX, int worldZ) {
-        int dx = worldX - x;
-        int dz = worldZ - z;
+        int dx = worldX - x, dz = worldZ - z;
         return Math.hypot(dx, dz) >= edgeRadius(Math.atan2(dz, dx)) - NATIVE_RIM_DEPTH;
     }
 
-    public int bankLevel(int x, int z) {
-        return Math.max(Math.max(water(x - 1, z), water(x + 1, z)),
-                Math.max(water(x, z - 1), water(x, z + 1)));
-    }
-
-    public int blendedGround(int worldX, int worldZ) {
-        return grades[index(worldX, worldZ)];
-    }
+    public int bankLevel(int x, int z) { return Math.max(Math.max(water(x - 1, z), water(x + 1, z)), Math.max(water(x, z - 1), water(x, z + 1))); }
+    public int blendedGround(int worldX, int worldZ) { return grades[index(worldX, worldZ)]; }
 
     private static double groundNoise(long seed, int x, int z, int cellSize) {
         int cx = Math.floorDiv(x, cellSize);

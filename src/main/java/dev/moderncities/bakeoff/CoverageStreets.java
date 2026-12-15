@@ -63,9 +63,7 @@ final class CoverageStreets {
         for (int row = -count; row <= count; row++) {
             for (int col = -count; col <= count; col++) {
                 var point = new Coordinate(col * pitch + (row & 1) * pitch / 2, row * pitch);
-                if (site.dry(point)) {
-                    stations.add(point);
-                }
+                if (site.dry(point)) stations.add(point);
             }
         }
         double reach = site.m(72);
@@ -75,25 +73,18 @@ final class CoverageStreets {
             for (Coordinate point : stations) {
                 if (!attempted.contains(point) && !served(point, reach)) {
                     List<Tie> ties = nearby(point, site.m(560));
-                    if (!ties.isEmpty()) {
-                        gaps.add(new Gap(point, ties.getFirst().distance));
-                    }
+                    if (!ties.isEmpty()) gaps.add(new Gap(point, ties.getFirst().distance));
                 }
             }
-            // Extend outward along the existing fabric. Newly served stations are skipped below.
             gaps.sort(Comparator.comparingDouble(Gap::distance));
             for (Gap gap : gaps) {
                 Coordinate point = gap.point;
-                if (!served(point, reach)) {
-                    boolean route = pass > 0 && !served(point, site.m(105));
-                    if (connect(point, route) || pass >= 2 || served(point, reach)) {
-                        attempted.add(point);
-                    }
+                if (!served(point, reach)
+                        && (connect(point, pass > 0 && !served(point, site.m(105))) || pass >= 2 || served(point, reach))) {
+                    attempted.add(point);
                 }
             }
-            if (previous == roads.size()) {
-                break;
-            }
+            if (previous == roads.size()) break;
         }
     }
 
@@ -101,11 +92,9 @@ final class CoverageStreets {
         var search = new Envelope(point);
         search.expandBy(reach);
         for (Object item : index.query(search)) {
-            Street street = (Street) item;
-            if (street.road.path().getEnvelopeInternal().intersects(search)
-                    && street.linear.extractPoint(street.linear.project(point)).distance(point) < reach) {
-                return true;
-            }
+            Street s = (Street) item;
+            if (s.road.path().getEnvelopeInternal().intersects(search)
+                    && s.linear.extractPoint(s.linear.project(point)).distance(point) < reach) return true;
         }
         return false;
     }
@@ -116,18 +105,14 @@ final class CoverageStreets {
         search.expandBy(reach);
         var ties = new ArrayList<Tie>();
         index.query(search, value -> {
-            Street street = (Street) value;
-            if (street.road.path().getEnvelopeInternal().distance(origin) >= reach) {
-                return;
-            }
-            double station = street.linear.project(point);
-            Coordinate near = street.linear.extractPoint(station);
-            double distance = near.distance(point);
-            if (distance < reach) {
-                ties.add(new Tie(street, station, near, distance));
-            }
+            Street s = (Street) value;
+            if (s.road.path().getEnvelopeInternal().distance(origin) >= reach) return;
+            double station = s.linear.project(point);
+            Coordinate near = s.linear.extractPoint(station);
+            double d = near.distance(point);
+            if (d < reach) ties.add(new Tie(s, station, near, d));
         });
-        ties.sort(Comparator.comparingDouble(Tie::distance).thenComparingInt(tie -> tie.street.order));
+        ties.sort(Comparator.comparingDouble(Tie::distance).thenComparingInt(t -> t.street.order));
         return ties;
     }
 

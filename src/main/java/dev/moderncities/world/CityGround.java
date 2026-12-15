@@ -29,17 +29,10 @@ final class CityGround {
         ChunkPos chunkPos = chunk.getPos();
         for (int z = chunkPos.getMinBlockZ(); z <= chunkPos.getMaxBlockZ(); z++) {
             for (int x = chunkPos.getMinBlockX(); x <= chunkPos.getMaxBlockX(); x++) {
-                if (!layout.touches(x, z)) {
-                    continue;
-                }
-                if (layout.inside(x, z)) {
-                    buildColumn(layout, chunk, pos, x, z, true, List.of());
-                } else if (layout.legacy()) {
-                    int top = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x & 15, z & 15);
-                    legacyBlendColumn(layout, chunk, pos, x, z, top);
-                } else {
-                    buildColumn(layout, chunk, pos, x, z, false, retained);
-                }
+                if (!layout.touches(x, z)) continue;
+                if (layout.inside(x, z)) buildColumn(layout, chunk, pos, x, z, true, List.of());
+                else if (layout.legacy()) legacyBlendColumn(layout, chunk, pos, x, z, chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x & 15, z & 15));
+                else buildColumn(layout, chunk, pos, x, z, false, retained);
             }
         }
         chunk.markUnsaved();
@@ -47,62 +40,35 @@ final class CityGround {
 
     private static void buildColumn(CityLayout layout, ChunkAccess chunk, BlockPos.MutableBlockPos pos,
             int x, int z, boolean inside, List<BoundingBox> retained) {
-        int water = layout.water(x, z);
-        int paving = inside ? layout.paving(x, z) : 0;
+        int water = layout.water(x, z), paving = inside ? layout.paving(x, z) : 0;
         int ground = inside ? layout.ground(x, z) : layout.blendedGround(x, z);
         int bed = water == CityLayout.DRY ? ground : water - 4;
         int bank = water == CityLayout.DRY ? layout.bankLevel(x, z) : CityLayout.DRY;
         boolean pier = paving != 0 && water != CityLayout.DRY && layout.pier(x, z);
-        Block slabOrRoad = paving == 0 ? Blocks.AIR : streetBlock(paving, layout.halfStep(x, z),
-                layout.marking(x, z), layout.dressed());
+        Block slabOrRoad = paving == 0 ? Blocks.AIR : streetBlock(paving, layout.halfStep(x, z), layout.marking(x, z), layout.dressed());
         int rail = layout.parapet(x, z) ? layout.railDeck(x, z) : CityLayout.DRY;
-
         int foundation = inside ? chunk.getMinY() : blendFoundation(layout, x, z);
-        var pieces = retained.isEmpty() ? NO_PIECES : retained.stream().filter(box -> x >= box.minX() - 1 && x <= box.maxX() + 1
-                && z >= box.minZ() - 1 && z <= box.maxZ() + 1).toArray(BoundingBox[]::new);
-
-        // Leave only retained underground pieces outside the city below the blend foundation.
+        var pieces = retained.isEmpty() ? NO_PIECES : retained.stream().filter(box -> x >= box.minX() - 1
+                && x <= box.maxX() + 1 && z >= box.minZ() - 1 && z <= box.maxZ() + 1).toArray(BoundingBox[]::new);
         for (int y = chunk.getMinY(); y <= chunk.getMaxY(); y++) {
             boolean preserve = false;
-            if (y < foundation) {
-                for (var box : pieces) {
-                    preserve |= CityWorld.preserves(box, x, y, z);
-                }
-            }
-            if (preserve) {
-                continue;
-            }
+            if (y < foundation) for (var box : pieces) preserve |= CityWorld.preserves(box, x, y, z);
+            if (preserve) continue;
+            if (rail != CityLayout.DRY && y == rail + 1) { set(chunk, pos.set(x, y, z), parapet(layout, x, z, rail)); continue; }
             Block block;
-            if (y == chunk.getMinY()) {
-                block = Blocks.BEDROCK;
-            } else if (y < bed - 3) {
-                block = y < 0 ? Blocks.DEEPSLATE : Blocks.STONE;
-            } else if (y == ground && paving != 0) {
-                block = slabOrRoad;
-            } else if (rail != CityLayout.DRY && y == rail) {
-                block = Blocks.POLISHED_ANDESITE;
-            } else if (rail != CityLayout.DRY && y == rail + 1) {
-                set(chunk, pos.set(x, y, z), parapet(layout, x, z, rail));
-                continue;
-            } else if (water == CityLayout.DRY && y <= ground) {
-                if (layout.weir(x, z) && y == ground) {
-                    block = layout.halfStep(x, z) ? Blocks.STONE_BRICK_SLAB : Blocks.STONE_BRICKS;
-                } else if (layout.designed() && inside && y == ground && layout.halfStep(x, z)) {
-                    block = Blocks.MOSSY_STONE_BRICK_SLAB;
-                } else {
-                    block = drySurface(y, ground, bank, layout.legacy(), layout.variableBlend(), x, z);
-                }
-            } else if (y < bed) {
-                block = Blocks.STONE;
-            } else if (y == bed) {
-                block = Blocks.GRAVEL;
-            } else if (pier && y < ground) {
-                block = Blocks.STONE_BRICKS;
-            } else if (water != CityLayout.DRY && y <= water) {
-                block = Blocks.WATER;
-            } else {
-                block = Blocks.AIR;
-            }
+            if (y == chunk.getMinY()) block = Blocks.BEDROCK;
+            else if (y < bed - 3) block = y < 0 ? Blocks.DEEPSLATE : Blocks.STONE;
+            else if (y == ground && paving != 0) block = slabOrRoad;
+            else if (rail != CityLayout.DRY && y == rail) block = Blocks.POLISHED_ANDESITE;
+            else if (water == CityLayout.DRY && y <= ground) {
+                if (layout.weir(x, z) && y == ground) block = layout.halfStep(x, z) ? Blocks.STONE_BRICK_SLAB : Blocks.STONE_BRICKS;
+                else if (layout.designed() && inside && y == ground && layout.halfStep(x, z)) block = Blocks.MOSSY_STONE_BRICK_SLAB;
+                else block = drySurface(y, ground, bank, layout.legacy(), layout.variableBlend(), x, z);
+            } else if (y < bed) block = Blocks.STONE;
+            else if (y == bed) block = Blocks.GRAVEL;
+            else if (pier && y < ground) block = Blocks.STONE_BRICKS;
+            else if (water != CityLayout.DRY && y <= water) block = Blocks.WATER;
+            else block = Blocks.AIR;
             set(chunk, pos.set(x, y, z), block);
         }
     }
@@ -113,15 +79,11 @@ final class CityGround {
         int connections = 0;
         boolean opposite = false;
         for (Direction side : Direction.Plane.HORIZONTAL) {
-            int nextX = x + side.getStepX();
-            int nextZ = z + side.getStepZ();
+            int nextX = x + side.getStepX(), nextZ = z + side.getStepZ();
             if (layout.parapet(nextX, nextZ) && Math.abs(layout.railDeck(nextX, nextZ) - deck) <= 1) {
                 wall = wall.setValue(WallBlock.PROPERTY_BY_DIRECTION.get(side), WallSide.LOW);
-                if (first == null) {
-                    first = side;
-                } else if (first == side.getOpposite()) {
-                    opposite = true;
-                }
+                if (first == null) first = side;
+                else if (first == side.getOpposite()) opposite = true;
                 connections++;
             }
         }

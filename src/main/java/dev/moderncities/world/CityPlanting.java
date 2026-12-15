@@ -31,26 +31,18 @@ final class CityPlanting {
         int west = bounds.getMinBlockX();
         int north = bounds.getMinBlockZ();
 
-        // Each chunk builds its own part of trees whose deterministic anchors may be next door.
         for (int cz = Math.floorDiv(north - 2, SPACING); cz <= Math.floorDiv(north + 17, SPACING); cz++) {
             for (int cx = Math.floorDiv(west - 2, SPACING); cx <= Math.floorDiv(west + 17, SPACING); cx++) {
                 long sample = hash(level.getSeed(), cx, cz);
-                int x = cx * SPACING + 1 + (int) (sample & 3);
-                int z = cz * SPACING + 1 + (int) (sample >>> 4 & 3);
-                if (!plantable(layout, x, z)) {
-                    continue;
-                }
+                int x = cx * SPACING + 1 + (int) (sample & 3), z = cz * SPACING + 1 + (int) (sample >>> 4 & 3);
+                if (!plantable(layout, x, z)) continue;
                 int base = ground(layout, x, z);
-                var biome = nativeBiome(level, QuartPos.fromBlock(x), QuartPos.fromBlock(layout.vanillaHeight(x, z)),
-                        QuartPos.fromBlock(z));
+                var biome = nativeBiome(level, QuartPos.fromBlock(x), QuartPos.fromBlock(layout.vanillaHeight(x, z)), QuartPos.fromBlock(z));
                 boolean city = layout.inside(x, z);
                 boolean woods = biome.is(BiomeTags.IS_FOREST) || biome.is(BiomeTags.IS_TAIGA)
                         || biome.is(BiomeTags.IS_JUNGLE) || biome.is(Biomes.CHERRY_GROVE);
-                int chance = city ? 58 : woods ? 76 : 10;
-                if (biome.is(Biomes.DESERT) || biome.is(BiomeTags.IS_BADLANDS)
-                        || biome.is(Biomes.SNOWY_SLOPES)) {
-                    chance = 0;
-                }
+                int chance = biome.is(Biomes.DESERT) || biome.is(BiomeTags.IS_BADLANDS) || biome.is(Biomes.SNOWY_SLOPES)
+                        ? 0 : city ? 58 : woods ? 76 : 10;
                 if (Long.remainderUnsigned(sample >>> 8, 100) < chance && treeFits(layout, x, z, base)) {
                     tree(chunk, pos, bounds, x, base, z, species(biome, sample));
                 }
@@ -58,27 +50,17 @@ final class CityPlanting {
         }
         for (int z = north; z <= bounds.getMaxBlockZ(); z++) {
             for (int x = west; x <= bounds.getMaxBlockX(); x++) {
-                if (!plantable(layout, x, z)) {
-                    continue;
-                }
+                if (!plantable(layout, x, z)) continue;
                 long sample = hash(level.getSeed(), x, z);
-                if ((sample & 31) > 4) {
-                    continue;
-                }
+                if ((sample & 31) > 4) continue;
                 int y = ground(layout, x, z);
                 if (!chunk.getBlockState(pos.set(x, y, z)).is(Blocks.GRASS_BLOCK)
-                        || !chunk.getBlockState(pos.set(x, y + 1, z)).isAir()) {
-                    continue;
-                }
-                var biome = nativeBiome(level, QuartPos.fromBlock(x), QuartPos.fromBlock(layout.vanillaHeight(x, z)),
-                        QuartPos.fromBlock(z));
-                if (biome.is(Biomes.DESERT) || biome.is(BiomeTags.IS_BADLANDS)) {
-                    continue;
-                }
-                Block plant = biome.is(BiomeTags.IS_TAIGA) && (sample & 32) != 0 ? Blocks.FERN : Blocks.SHORT_GRASS;
-                if (layout.inside(x, z) && (sample & 31) == 0) {
-                    plant = (sample & 32) == 0 ? Blocks.DANDELION : Blocks.OXEYE_DAISY;
-                }
+                        || !chunk.getBlockState(pos.set(x, y + 1, z)).isAir()) continue;
+                var biome = nativeBiome(level, QuartPos.fromBlock(x), QuartPos.fromBlock(layout.vanillaHeight(x, z)), QuartPos.fromBlock(z));
+                if (biome.is(Biomes.DESERT) || biome.is(BiomeTags.IS_BADLANDS)) continue;
+                Block plant = layout.inside(x, z) && (sample & 31) == 0
+                        ? ((sample & 32) == 0 ? Blocks.DANDELION : Blocks.OXEYE_DAISY)
+                        : (biome.is(BiomeTags.IS_TAIGA) && (sample & 32) != 0 ? Blocks.FERN : Blocks.SHORT_GRASS);
                 put(chunk, pos, x, y + 1, z, plant.defaultBlockState());
             }
         }

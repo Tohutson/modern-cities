@@ -52,37 +52,26 @@ final class StreetHeights {
             double length = line.getEndIndex();
             List<double[]> spans = source.bridge() ? SketchMain.spans(source, surface.waterGeometry) : List.of();
             List<Double> marks = stations(length, spans);
-            int[] deckFloors = spans.stream().mapToInt(span ->
-                    surface.deckFloor(line, span[0] * length, span[1] * length)).toArray();
+            int[] deckFloors = spans.stream().mapToInt(s -> surface.deckFloor(line, s[0] * length, s[1] * length)).toArray();
             var ids = new int[marks.size()];
-            String from = SketchMain.node(source.start());
-            String to = SketchMain.node(source.end());
+            String from = SketchMain.node(source.start()), to = SketchMain.node(source.end());
             for (int i = 0; i < ids.length; i++) {
                 double at = marks.get(i);
                 Coordinate where = line.extractPoint(at);
-                if (i == 0 || i == ids.length - 1) {
-                    String key = i == 0 ? from : to;
-                    ids[i] = junctions.computeIfAbsent(key, ignored -> add(where, surface));
-                } else {
-                    ids[i] = add(where, surface);
-                }
+                ids[i] = i == 0 || i == ids.length - 1
+                        ? junctions.computeIfAbsent(i == 0 ? from : to, ignored -> add(where, surface))
+                        : add(where, surface);
                 Vertex current = vertices.get(ids[i]);
-                for (int crossing = 0; crossing < spans.size(); crossing++) {
-                    double[] span = spans.get(crossing);
-                    // Bound both ends of every interval touching the deck by its highest water level.
-                    double before = i == 0 ? 0 : marks.get(i - 1);
-                    double after = i + 1 == ids.length ? length : marks.get(i + 1);
-                    double first = span[0] * length;
-                    double last = span[1] * length;
-                    if (after > first + 1e-7 && before < last - 1e-7) {
-                        current.low = Math.max(current.low, deckFloors[crossing]);
+                for (int c = 0; c < spans.size(); c++) {
+                    double[] span = spans.get(c);
+                    double before = i == 0 ? 0 : marks.get(i - 1), after = i + 1 == ids.length ? length : marks.get(i + 1);
+                    if (after > span[0] * length + 1e-7 && before < span[1] * length - 1e-7) {
+                        current.low = Math.max(current.low, deckFloors[c]);
                     }
                 }
                 if (i > 0) {
-                    double before = marks.get(i - 1);
-                    double run = at - before;
-                    double grade = before < LANDING - 1e-7 || length - at < LANDING - 1e-7
-                            ? .03 : grade(source.type());
+                    double before = marks.get(i - 1), run = at - before;
+                    double grade = before < LANDING - 1e-7 || length - at < LANDING - 1e-7 ? .03 : grade(source.type());
                     int allowance = (int) Math.floor(2 * grade * run + 1e-8);
                     vertices.get(ids[i - 1]).links.add(new Arc(ids[i], allowance, run));
                     current.links.add(new Arc(ids[i - 1], allowance, run));
@@ -92,33 +81,18 @@ final class StreetHeights {
         }
     }
 
-    static Result solve(SketchMain.Graph graph, ReliefSurface surface) {
-        return new StreetHeights(graph, surface).solve();
-    }
+    static Result solve(SketchMain.Graph graph, ReliefSurface surface) { return new StreetHeights(graph, surface).solve(); }
 
     private static List<Double> stations(double length, List<double[]> spans) {
-        var breaks = new TreeSet<Double>();
-        breaks.add(0.0);
-        breaks.add(length);
-        if (length > 2 * LANDING) {
-            breaks.add(LANDING);
-            breaks.add(length - LANDING);
-        }
-        for (double[] span : spans) {
-            breaks.add(span[0] * length);
-            breaks.add(span[1] * length);
-        }
-        var result = new ArrayList<Double>();
+        var breaks = new TreeSet<>(List.of(0.0, length));
+        if (length > 2 * LANDING) { breaks.add(LANDING); breaks.add(length - LANDING); }
+        for (double[] span : spans) { breaks.add(span[0] * length); breaks.add(span[1] * length); }
+        var result = new ArrayList<Double>(List.of(0.0));
         double previous = 0;
-        result.add(previous);
         for (double next : breaks.tailSet(0.0, false)) {
-            if (next - previous < 1e-7 && next != length) {
-                continue;
-            }
+            if (next - previous < 1e-7 && next != length) continue;
             int sections = Math.max(1, (int) Math.ceil((next - previous) / (SAMPLE + 4)));
-            for (int i = 1; i < sections; i++) {
-                result.add(previous + (next - previous) * i / sections);
-            }
+            for (int i = 1; i < sections; i++) result.add(previous + (next - previous) * i / sections);
             result.add(next);
             previous = next;
         }
@@ -126,11 +100,7 @@ final class StreetHeights {
     }
 
     static double grade(SketchNetwork.RoadClass type) {
-        return switch (type) {
-            case ARTERIAL -> .08;
-            case COLLECTOR -> .10;
-            case LOCAL -> .12;
-        };
+        return switch (type) { case ARTERIAL -> .08; case COLLECTOR -> .10; case LOCAL -> .12; };
     }
 
     private int add(Coordinate p, ReliefSurface surface) {

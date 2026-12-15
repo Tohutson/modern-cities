@@ -191,22 +191,16 @@ public final class SiteSelector {
 
     private static Site candidate(Terrain terrain, int radius, int blend, Survey survey,
             int requiredLand, Offset offset, OceanExclusions ocean, Rejections rejections) {
-        int x = terrain.originX() + offset.x();
-        int z = terrain.originZ() + offset.z();
-        if (rejections == null && ocean.excludes(offset)) {
-            return null;
-        }
+        int x = terrain.originX() + offset.x(), z = terrain.originZ() + offset.z();
+        if (rejections == null && ocean.excludes(offset)) return null;
         Terrain.Column centre = terrain.at(x, z);
-        if (rejections == null && centre.ocean()) {
-            ocean.record(offset.x(), offset.z());
-        }
+        if (rejections == null && centre.ocean()) ocean.record(offset.x(), offset.z());
         if (centre.water() || centre.ocean()) {
             if (rejections != null) rejections.add(centre.ocean() ? Rejection.OCEAN : Rejection.WET_CENTRE);
             return null;
         }
         int land = landCount(terrain, offset, survey, requiredLand, ocean, rejections);
-        return land < requiredLand ? null : edgeProfile(terrain, x, z, radius, blend,
-                (double) land / survey.offsets().size());
+        return land < requiredLand ? null : edgeProfile(terrain, x, z, radius, blend, (double) land / survey.offsets().size());
     }
 
     private static List<Offset> diskOffsets(int radius, int step) {
@@ -214,9 +208,7 @@ public final class SiteSelector {
         for (int z = -(radius / step) * step; z <= radius; z += step) {
             for (int x = -(radius / step) * step; x <= radius; x += step) {
                 Offset offset = new Offset(x, z);
-                if (offset.distanceSquared() <= radius * radius) {
-                    offsets.add(offset);
-                }
+                if (offset.distanceSquared() <= radius * radius) offsets.add(offset);
             }
         }
         return offsets;
@@ -225,19 +217,13 @@ public final class SiteSelector {
     private record Survey(List<Offset> offsets, int coarseCount) {}
 
     private static Survey surveyOffsets(int radius, int sampleStep) {
-        // A single ocean column rules out a site. Check distributed positions before
-        // filling the intervening rows, but use the full lattice for every passing site.
         List<Offset> offsets = new ArrayList<>();
         int coarseCount = 0;
         for (int step = FIRST_SURVEY_STEP; step >= sampleStep; step /= 2) {
             for (Offset offset : diskOffsets(radius, step)) {
-                if (step == FIRST_SURVEY_STEP || offset.x() % (2 * step) != 0 || offset.z() % (2 * step) != 0) {
-                    offsets.add(offset);
-                }
+                if (step == FIRST_SURVEY_STEP || offset.x() % (2 * step) != 0 || offset.z() % (2 * step) != 0) offsets.add(offset);
             }
-            if (step == COARSE_SURVEY_STEP) {
-                coarseCount = offsets.size();
-            }
+            if (step == COARSE_SURVEY_STEP) coarseCount = offsets.size();
         }
         return new Survey(offsets, coarseCount);
     }
@@ -255,14 +241,8 @@ public final class SiteSelector {
                 return -1;
             }
         }
-        if (firstPass == offsets.size()) {
-            return offsets.size() - water;
-        }
-        if (ocean.excludes(centre)) {
-            return -1;
-        }
-        // A large disk that passes the cheap rejection pass still needs every
-        // lattice position. Split that work even when there is only one candidate left.
+        if (firstPass == offsets.size()) return offsets.size() - water;
+        if (ocean.excludes(centre)) return -1;
         var totalWater = new AtomicInteger(water);
         boolean rejected = offsets.subList(firstPass, offsets.size()).parallelStream().anyMatch(offset -> {
             Terrain.Column column = surveyColumn(terrain, centre, offset, ocean, true);
@@ -272,21 +252,16 @@ public final class SiteSelector {
     }
 
     private static Terrain.Column surveyColumn(Terrain terrain, Offset centre, Offset offset, OceanExclusions ocean, boolean record) {
-        int x = centre.x() + offset.x();
-        int z = centre.z() + offset.z();
+        int x = centre.x() + offset.x(), z = centre.z() + offset.z();
         Terrain.Column column = terrain.at(terrain.originX() + x, terrain.originZ() + z);
-        if (record && column.ocean()) {
-            ocean.record(x, z);
-        }
+        if (record && column.ocean()) ocean.record(x, z);
         return column;
     }
 
     private static final class OceanExclusions {
-        private final int extent;
-        private final int side;
+        private final int extent, side, radius;
         private final BitSet excluded;
         private final HashSet<Long> recorded = new HashSet<>();
-        private final int radius;
 
         OceanExclusions(int radius, int distance) {
             this.radius = radius;
@@ -300,27 +275,18 @@ public final class SiteSelector {
         }
 
         synchronized void record(int x, int z) {
-            if (!recorded.add(((long) x << 32) | Integer.toUnsignedLong(z))) {
-                return;
-            }
-            // Centres on this lattice are disqualified exactly when their survey disk
-            // includes this ocean sample. Mark each intersecting row as one range.
+            if (!recorded.add(((long) x << 32) | Integer.toUnsignedLong(z))) return;
             int minZ = Math.max(-extent, Math.ceilDiv(z - radius, CENTRE_STEP));
             int maxZ = Math.min(extent, Math.floorDiv(z + radius, CENTRE_STEP));
             for (int row = minZ; row <= maxZ; row++) {
-                int dz = row * CENTRE_STEP - z;
-                int halfWidth = (int) Math.sqrt(radius * radius - dz * dz);
+                int dz = row * CENTRE_STEP - z, halfWidth = (int) Math.sqrt(radius * radius - dz * dz);
                 int minX = Math.max(-extent, Math.ceilDiv(x - halfWidth, CENTRE_STEP));
                 int maxX = Math.min(extent, Math.floorDiv(x + halfWidth, CENTRE_STEP));
-                if (minX <= maxX) {
-                    excluded.set(index(minX, row), index(maxX, row) + 1);
-                }
+                if (minX <= maxX) excluded.set(index(minX, row), index(maxX, row) + 1);
             }
         }
 
-        private int index(int x, int z) {
-            return (z + extent) * side + x + extent;
-        }
+        private int index(int x, int z) { return (z + extent) * side + x + extent; }
     }
 
     private static Site edgeProfile(Terrain terrain, int x, int z, int radius, int blend, double land) {
@@ -328,9 +294,7 @@ public final class SiteSelector {
         int[] required = new int[EDGE_SAMPLES];
         int maximum = blend;
         for (int index = 0; index < grades.length; index++) {
-            double angle = index * Math.TAU / grades.length;
-            double dx = Math.cos(angle);
-            double dz = Math.sin(angle);
+            double angle = index * Math.TAU / grades.length, dx = Math.cos(angle), dz = Math.sin(angle);
             int inner = terrain.at(x + (radius - 32) * dx, z + (radius - 32) * dz).height();
             int far = terrain.at(x + (radius + blend) * dx, z + (radius + blend) * dz).height();
             int middle = terrain.at(x + (radius + blend / 2.0) * dx, z + (radius + blend / 2.0) * dz).height();
@@ -342,14 +306,12 @@ public final class SiteSelector {
         for (int index = 0; index < ring.length; index++) {
             int width = required[index];
             for (int adjacent = -4; adjacent <= 4; adjacent++) {
-                int next = Math.floorMod(index + adjacent, ring.length);
-                width = Math.max(width, required[next] - 12 * Math.abs(adjacent));
+                width = Math.max(width, required[Math.floorMod(index + adjacent, ring.length)] - 12 * Math.abs(adjacent));
             }
             ring[index] = (byte) width;
             maximum = Math.max(maximum, width);
         }
         Arrays.sort(grades);
-        double percentile = grades[(int) Math.ceil(0.90 * grades.length) - 1];
-        return new Site(x, z, radius, maximum, land, percentile, ring);
+        return new Site(x, z, radius, maximum, land, grades[(int) Math.ceil(0.90 * grades.length) - 1], ring);
     }
 }

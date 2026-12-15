@@ -68,9 +68,7 @@ public final class CityWorld {
             var selection = Boolean.getBoolean("moderncities.verify.compareSelection")
                     ? DesignedSiteSelection.select(new VanillaTerrain(level), radius).orElseThrow() : null;
             long loading = System.nanoTime();
-            if (selection != null) {
-                LOGGER.info("Designed site selection {}s", seconds(loading - started));
-            }
+            if (selection != null) LOGGER.info("Designed site selection {}s", seconds(loading - started));
             var layout = readDesign(Path.of(design), level.getSeed(), radius);
             if (selection != null && (selection.x() != layout.x() || selection.z() != layout.z()
                     || selection.radius() != layout.radius())) {
@@ -96,26 +94,21 @@ public final class CityWorld {
                 result.writeInputs(Path.of("seeded-inputs.json"));
                 result.writeGraph(Path.of("seeded-graph.json"));
             } catch (IOException exception) {
-                throw new java.io.UncheckedIOException(exception);
+                throw new UncheckedIOException(exception);
             }
         }
-        int dx = layout.x() - terrain.originX();
-        int dz = layout.z() - terrain.originZ();
         LOGGER.info("Selected site ({}, {}) at radius {} of {}, {} blocks from vanilla spawn target ({}, {})",
                 layout.x(), layout.z(), layout.radius(), radius,
-                String.format(java.util.Locale.ROOT, "%.1f", Math.hypot(dx, dz)), terrain.originX(), terrain.originZ());
+                String.format(java.util.Locale.ROOT, "%.1f", Math.hypot(layout.x() - terrain.originX(), layout.z() - terrain.originZ())),
+                terrain.originX(), terrain.originZ());
         return install(level, layout, started);
     }
 
     private static CityLayout readDesign(Path file, long seed, int radius) {
         try (var input = new DataInputStream(new GZIPInputStream(Files.newInputStream(file)))) {
-            if (input.readLong() != seed) {
-                throw new IOException("Preview seed differs from the world seed");
-            }
+            if (input.readLong() != seed) throw new IOException("Preview seed differs from the world seed");
             var layout = CityLayout.read(input);
-            if (!layout.designed() || layout.radius() != radius) {
-                throw new IOException("Preview layout or radius differs from benchmark settings");
-            }
+            if (!layout.designed() || layout.radius() != radius) throw new IOException("Preview layout or radius differs from benchmark settings");
             return layout;
         } catch (IOException exception) {
             throw new UncheckedIOException("Cannot load designed preview layout", exception);
@@ -128,20 +121,16 @@ public final class CityWorld {
         LOGGER.info("City centre ({}, {}); layout saved in {}s", layout.x(), layout.z(), seconds(System.nanoTime() - saving));
         LAYOUTS.put(level, layout);
         BlockPos spawn = spawn(layout);
-        LOGGER.info("City ready at {} in {}s including site survey and plan", spawn,
-                seconds(System.nanoTime() - started));
+        LOGGER.info("City ready at {} in {}s including site survey and plan", spawn, seconds(System.nanoTime() - started));
         return spawn;
     }
 
-    private static String seconds(long nanos) {
-        return String.format(java.util.Locale.ROOT, "%.3f", nanos / 1e9);
-    }
+    private static String seconds(long nanos) { return String.format(java.util.Locale.ROOT, "%.3f", nanos / 1e9); }
 
     public static void placeBonusChest(ServerLevel level, BlockPos spawn) {
         level.registryAccess().lookup(Registries.CONFIGURED_FEATURE)
-                .flatMap(registry -> registry.get(MiscOverworldFeatures.BONUS_CHEST))
-                .ifPresent(feature -> feature.value().place(level, level.getChunkSource().getGenerator(),
-                        level.getRandom(), spawn));
+                .flatMap(r -> r.get(MiscOverworldFeatures.BONUS_CHEST))
+                .ifPresent(f -> f.value().place(level, level.getChunkSource().getGenerator(), level.getRandom(), spawn));
     }
 
     private static BlockPos spawn(CityLayout layout) {
@@ -149,29 +138,21 @@ public final class CityWorld {
         int bestDistance = Integer.MAX_VALUE;
         for (int dz = -layout.radius(); dz <= layout.radius(); dz++) {
             for (int dx = -layout.radius(); dx <= layout.radius(); dx++) {
-                int distance = dx * dx + dz * dz;
-                int x = layout.x() + dx;
-                int z = layout.z() + dz;
-                if (distance < bestDistance && layout.inside(x, z) && layout.water(x, z) == CityLayout.DRY
-                        && layout.paving(x, z) != 0) {
+                int distance = dx * dx + dz * dz, x = layout.x() + dx, z = layout.z() + dz;
+                if (distance < bestDistance && layout.inside(x, z) && layout.water(x, z) == CityLayout.DRY && layout.paving(x, z) != 0) {
                     best = new BlockPos(x, layout.ground(x, z) + 1, z);
                     bestDistance = distance;
                 }
             }
         }
-        if (best == null) {
-            throw new IllegalStateException("City does not have a dry street for spawn");
-        }
+        if (best == null) throw new IllegalStateException("City does not have a dry street for spawn");
         return best;
     }
 
     public static void restore(MinecraftServer server) {
         ServerLevel level = server.overworld();
         Path file = layoutFile(server);
-        if (LAYOUTS.containsKey(level) || !Files.isRegularFile(file)) {
-            return;
-        }
-        LAYOUTS.put(level, read(file));
+        if (!LAYOUTS.containsKey(level) && Files.isRegularFile(file)) LAYOUTS.put(level, read(file));
     }
 
     static CityLayout read(Path file) {
@@ -190,9 +171,7 @@ public final class CityWorld {
         }
     }
 
-    public static CityLayout layout(ServerLevel level) {
-        return LAYOUTS.get(level);
-    }
+    public static CityLayout layout(ServerLevel level) { return LAYOUTS.get(level); }
 
     public static boolean excludes(ServerLevel level, CityLayout layout, StructureStart start) {
         var box = start.getBoundingBox();
@@ -222,20 +201,14 @@ public final class CityWorld {
     }
 
     public static void retainUnderground(ServerLevel level, CityLayout layout, StructureStart start) {
-        if (!layout.clipsUnderground() || !underground(level, start.getStructure())) {
-            return;
-        }
+        if (!layout.clipsUnderground() || !underground(level, start.getStructure())) return;
         for (var piece : start.getPieces()) {
             BoundingBox box = piece.getBoundingBox();
-            if (!layout.intersects(box.minX() - 1, box.minZ() - 1, box.maxX() + 1, box.maxZ() + 1)) {
-                continue;
-            }
+            if (!layout.intersects(box.minX() - 1, box.minZ() - 1, box.maxX() + 1, box.maxZ() + 1)) continue;
             var chunks = RETAINED.computeIfAbsent(level, ignored -> new ConcurrentHashMap<>());
-            // Includes the floor and supports immediately around a vanilla piece.
             for (int cz = (box.minZ() - 1) >> 4; cz <= (box.maxZ() + 1) >> 4; cz++) {
                 for (int cx = (box.minX() - 1) >> 4; cx <= (box.maxX() + 1) >> 4; cx++) {
-                    long packed = ChunkPos.pack(cx, cz);
-                    chunks.compute(packed, (key, boxes) -> {
+                    chunks.compute(ChunkPos.pack(cx, cz), (key, boxes) -> {
                         var replacement = new java.util.ArrayList<BoundingBox>(boxes == null ? List.of() : boxes);
                         replacement.add(box);
                         return List.copyOf(replacement);
@@ -285,11 +258,8 @@ public final class CityWorld {
     public static boolean blocksExteriorWater(ServerLevel level, BlockPos from, BlockPos to) {
         CityLayout layout = layout(level);
         if (layout == null || !layout.variableBlend() || !layout.touches(to.getX(), to.getZ())
-                || layout.touches(from.getX(), from.getZ())) {
-            return false;
-        }
+                || layout.touches(from.getX(), from.getZ())) return false;
         int water = layout.water(to.getX(), to.getZ());
-        // Exterior waterfalls must not wet the shaped rim. Engineered outlets can still flow out.
         return water == CityLayout.DRY || to.getY() > water;
     }
 
@@ -300,21 +270,16 @@ public final class CityWorld {
 
     public static boolean owns(WorldGenRegion region, BlockPos pos) {
         CityLayout layout = layout(region.getLevel());
-        int x = pos.getX();
-        int z = pos.getZ();
-        if (layout == null || !layout.touches(x, z)) {
-            return false;
-        }
+        int x = pos.getX(), z = pos.getZ();
+        if (layout == null || !layout.touches(x, z)) return false;
         if (layout.clipsUnderground() && !layout.inside(x, z) && pos.getY() < CityGround.blendFoundation(layout, x, z)) {
-            return retained(region.getLevel(), ChunkPos.containing(pos)).stream()
-                    .noneMatch(box -> preserves(box, x, pos.getY(), z));
+            return retained(region.getLevel(), ChunkPos.containing(pos)).stream().noneMatch(b -> preserves(b, x, pos.getY(), z));
         }
         return true;
     }
 
     public static boolean hasBuiltGround(ChunkAccess chunk) {
-        return ((GroundState) chunk).moderncities$groundBuilt()
-                || chunk.getPersistedStatus().isOrAfter(ChunkStatus.INITIALIZE_LIGHT);
+        return ((GroundState) chunk).moderncities$groundBuilt() || chunk.getPersistedStatus().isOrAfter(ChunkStatus.INITIALIZE_LIGHT);
     }
 
     public static void beforeLight(ServerLevel level, StaticCache2D<GenerationChunkHolder> cache, ChunkAccess chunk) {
@@ -324,9 +289,7 @@ public final class CityWorld {
             synchronized (chunk) {
                 var timing = new ShapeEvent();
                 timing.begin();
-                if (layout.clipsUnderground()) {
-                    restoreRetained(level, layout, cache, chunk);
-                }
+                if (layout.clipsUnderground()) restoreRetained(level, layout, cache, chunk);
                 CityGround.apply(layout, chunk, retained(level, chunk.getPos()));
                 if (layout.dressed()) {
                     CityPlanting.apply(level, layout, chunk);

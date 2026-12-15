@@ -228,9 +228,7 @@ public final class VanillaTerrain implements Terrain.Source {
 
         private void surfaceCell(ChunkPos pos, int step, int firstX, int endX, int firstZ, int endZ,
                 int cellZ, Terrain.Column[] columns) {
-            int height = cellHeight();
-            int width = cellWidth();
-            int side = CHUNK_WIDTH / step;
+            int height = cellHeight(), width = cellWidth(), side = CHUNK_WIDTH / step;
             int remaining = Math.ceilDiv(endX - firstX, step) * Math.ceilDiv(endZ - firstZ, step);
             for (int cellY = noise.height() / height - 1; cellY >= 0 && remaining > 0; cellY--) {
                 selectCellYZ(cellY, cellZ);
@@ -242,16 +240,11 @@ public final class VanillaTerrain implements Terrain.Source {
                         updateForX(x, (double) (lx % width) / width);
                         for (int lz = firstZ; lz < endZ; lz += step) {
                             int index = lz / step * side + lx / step;
-                            if (columns[index] != null) {
-                                continue;
-                            }
+                            if (columns[index] != null) continue;
                             int z = pos.getBlockZ(lz);
                             updateForZ(z, (double) (lz % width) / width);
                             BlockState state = getInterpolatedState();
-                            if (state == null || !state.isAir()) {
-                                columns[index] = column(x, y, z, state);
-                                remaining--;
-                            }
+                            if (state == null || !state.isAir()) { columns[index] = column(x, y, z, state); remaining--; }
                         }
                     }
                 }
@@ -259,9 +252,7 @@ public final class VanillaTerrain implements Terrain.Source {
             for (int lx = firstX; lx < endX; lx += step) {
                 for (int lz = firstZ; lz < endZ; lz += step) {
                     int index = lz / step * side + lx / step;
-                    if (columns[index] == null) {
-                        columns[index] = new Terrain.Column(noise.minY() - 1, false, false);
-                    }
+                    if (columns[index] == null) columns[index] = new Terrain.Column(noise.minY() - 1, false, false);
                 }
             }
         }

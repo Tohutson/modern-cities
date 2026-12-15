@@ -204,17 +204,12 @@ public final class CityWorldAudit {
         var neighbour = new BlockPos.MutableBlockPos();
         var sampledChunks = new java.util.HashSet<>(inspectionOrder);
         var stateId = ByteBuffer.allocate(Integer.BYTES);
-        int columns = 0;
-        int wet = 0;
-        int weir = 0;
-        int paved = 0;
+        int columns = 0, wet = 0, weir = 0, paved = 0;
         for (ChunkPos pos : inspectionOrder) {
             LevelChunk chunk = level.getChunk(pos.x(), pos.z());
             for (int z = pos.getMinBlockZ(); z <= pos.getMaxBlockZ(); z++) {
                 for (int x = pos.getMinBlockX(); x <= pos.getMaxBlockX(); x++) {
-                    if (!layout.touches(x, z)) {
-                        continue;
-                    }
+                    if (!layout.touches(x, z)) continue;
                     columns++;
                     if (layout.designed() && vanillaLayout == null) {
                         int water = layout.water(x, z);
@@ -225,15 +220,12 @@ public final class CityWorldAudit {
                     }
                     var hash = layout.inside(x, z) ? city : blend;
                     for (int y = level.getMinY(); y <= level.getMaxY(); y++) {
-                        var state = chunk.getBlockState(position.set(x, y, z));
-                        hash.update(stateId.putInt(0, Block.getId(state)).array());
+                        hash.update(stateId.putInt(0, Block.getId(chunk.getBlockState(position.set(x, y, z)))).array());
                     }
                 }
             }
         }
-        if (window != null && layout.designed() && vanillaLayout == null) {
-            captureWindow(level, position);
-        }
+        if (window != null && layout.designed() && vanillaLayout == null) captureWindow(level, position);
         var report = new StringBuilder(String.format(java.util.Locale.ROOT,
                 """
                 Seed %d, radius %d, centre %d %d
@@ -253,8 +245,7 @@ public final class CityWorldAudit {
 
     private void checkDesignedColumn(ServerLevel level, LevelChunk chunk, BlockPos.MutableBlockPos pos,
             BlockPos.MutableBlockPos neighbour, java.util.Set<ChunkPos> sampledChunks, int x, int z, int water) {
-        boolean paved = layout.paving(x, z) != 0;
-        boolean inside = layout.inside(x, z);
+        boolean paved = layout.paving(x, z) != 0, inside = layout.inside(x, z);
         int ground = inside ? layout.ground(x, z) : layout.blendedGround(x, z);
         if (water != CityLayout.DRY) {
             var fluid = chunk.getFluidState(pos.set(x, water, z));
@@ -268,39 +259,33 @@ public final class CityWorldAudit {
                     int nx = x + offset[0], nz = z + offset[1];
                     if (layout.touches(nx, nz) && !layout.inside(nx, nz) && layout.water(nx, nz) == CityLayout.DRY
                             && sampledChunks.contains(new ChunkPos(nx >> 4, nz >> 4))) {
-                        int next = checkBlend(level, nx, nz);
-                        check("built dry blend rise within limit", Math.abs(next - actual) <= layout.permittedRise(x, z, nx, nz),
-                                pos.set(x, actual, z));
+                        check("built dry blend rise within limit", Math.abs(checkBlend(level, nx, nz) - actual)
+                                <= layout.permittedRise(x, z, nx, nz), pos.set(x, actual, z));
                     }
                 }
             }
         }
-        int top = water == CityLayout.DRY || paved ? ground : water;
-        for (int y = top + 1; y <= level.getMaxY(); y++) {
+        for (int y = (water == CityLayout.DRY || paved ? ground : water) + 1; y <= level.getMaxY(); y++) {
             check("no water above planned surface", !chunk.getFluidState(pos.set(x, y, z)).is(FluidTags.WATER), pos);
         }
         if (paved || layout.weir(x, z)) {
             pos.set(x, ground, z);
-            double actual = chunk.getBlockState(pos).getCollisionShape(level, pos).max(Direction.Axis.Y);
-            check("deck, street or crest surface height", actual == (layout.halfStep(x, z) ? 0.5 : 1), pos);
+            check("deck, street or crest surface height",
+                    chunk.getBlockState(pos).getCollisionShape(level, pos).max(Direction.Axis.Y) == (layout.halfStep(x, z) ? 0.5 : 1), pos);
         }
         if (paved) {
             check("pavement depth and deck clearance", water == CityLayout.DRY
                     ? chunk.getBlockState(pos.set(x, ground - 1, z)).isCollisionShapeFullBlock(level, pos)
                     : layout.surface(x, z) / 2.0 - water - 1 >= 4, pos);
             for (int offset = 1; offset <= 2; offset++) {
-                pos.set(x, ground + offset, z);
-                check("street headroom", chunk.getBlockState(pos).getCollisionShape(level, pos).isEmpty(), pos);
+                check("street headroom", chunk.getBlockState(pos.set(x, ground + offset, z)).getCollisionShape(level, pos).isEmpty(), pos);
             }
             double topOfStreet = streetTop(level, pos.set(x, ground, z));
             for (int[] offset : FORWARD) {
-                int nx = x + offset[0];
-                int nz = z + offset[1];
-                if (layout.inside(nx, nz) && layout.paving(nx, nz) != 0
-                        && sampledChunks.contains(new ChunkPos(nx >> 4, nz >> 4))) {
+                int nx = x + offset[0], nz = z + offset[1];
+                if (layout.inside(nx, nz) && layout.paving(nx, nz) != 0 && sampledChunks.contains(new ChunkPos(nx >> 4, nz >> 4))) {
                     neighbour.set(nx, layout.ground(nx, nz), nz);
-                    check("steps along paved network", Math.abs(topOfStreet - streetTop(level, neighbour)) <= 0.5,
-                            neighbour);
+                    check("steps along paved network", Math.abs(topOfStreet - streetTop(level, neighbour)) <= 0.5, neighbour);
                 }
             }
         }
@@ -319,20 +304,13 @@ public final class CityWorldAudit {
                 for (int x = pos.getMinBlockX(); x <= pos.getMaxBlockX(); x++) {
                     int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1;
                     var state = chunk.getBlockState(position.set(x, y, z));
-                    int actualColour = state.getMapColor(level, position).col;
-                    actual.setRGB(x - minX, z - minZ, shade(actualColour, y));
-                    if (!layout.touches(x, z)) {
-                        continue;
-                    }
-                    int water = layout.water(x, z);
-                    int paving = layout.paving(x, z);
-                    boolean inside = layout.inside(x, z);
-                    int ground = inside ? layout.ground(x, z) : layout.blendedGround(x, z);
-                    int colour;
-                    if (paving != 0) colour = paving == CityLayout.SIDEWALK ? 0xa8a8a8 : 0x4b4b50;
-                    else if (water != CityLayout.DRY) colour = 0x365c9e;
-                    else if (layout.weir(x, z)) colour = 0x969696;
-                    else colour = layout.district(x, z) == dev.moderncities.plan.CityPlan.District.PARK ? 0x477038 : 0x698942;
+                    actual.setRGB(x - minX, z - minZ, shade(state.getMapColor(level, position).col, y));
+                    if (!layout.touches(x, z)) continue;
+                    int water = layout.water(x, z), paving = layout.paving(x, z);
+                    int ground = layout.inside(x, z) ? layout.ground(x, z) : layout.blendedGround(x, z);
+                    int colour = paving != 0 ? (paving == CityLayout.SIDEWALK ? 0xa8a8a8 : 0x4b4b50)
+                            : water != CityLayout.DRY ? 0x365c9e : layout.weir(x, z) ? 0x969696
+                            : layout.district(x, z) == dev.moderncities.plan.CityPlan.District.PARK ? 0x477038 : 0x698942;
                     planned.setRGB(x - minX, z - minZ, shade(colour, paving == 0 && water != CityLayout.DRY ? water : ground));
                 }
             }
@@ -342,11 +320,9 @@ public final class CityWorldAudit {
     }
 
     private static int shade(int rgb, int height) {
-        int delta = Math.clamp(height - 64, -18, 28);
-        int r = Math.clamp((rgb >> 16 & 255) + delta, 0, 255);
-        int g = Math.clamp((rgb >> 8 & 255) + delta, 0, 255);
-        int b = Math.clamp((rgb & 255) + delta, 0, 255);
-        return r << 16 | g << 8 | b;
+        int d = Math.clamp(height - 64, -18, 28);
+        return Math.clamp((rgb >> 16 & 255) + d, 0, 255) << 16 | Math.clamp((rgb >> 8 & 255) + d, 0, 255) << 8
+                | Math.clamp((rgb & 255) + d, 0, 255);
     }
 
     private String inspect(ServerLevel level) throws IOException {
@@ -609,93 +585,69 @@ public final class CityWorldAudit {
     }
 
     private boolean pavementSlope(int x, int z) {
-        for (int[] step : FORWARD) {
-            int nx = x + step[0];
-            int nz = z + step[1];
-            if (layout.inside(nx, nz) && layout.paving(nx, nz) != 0
-                    && layout.surface(x, z) != layout.surface(nx, nz)) {
-                return true;
-            }
+        for (int[] s : FORWARD) {
+            if (layout.inside(x + s[0], z + s[1]) && layout.paving(x + s[0], z + s[1]) != 0
+                    && layout.surface(x, z) != layout.surface(x + s[0], z + s[1])) return true;
         }
         return false;
     }
 
     private void inspectStreet(ServerLevel level, BlockPos.MutableBlockPos pos, BlockPos.MutableBlockPos other) {
-        int x = pos.getX();
-        int y = pos.getY();
-        int z = pos.getZ();
+        int x = pos.getX(), y = pos.getY(), z = pos.getZ();
         double top = streetTop(level, pos);
         check("street has a walking surface", top == layout.surface(x, z) / 2.0, pos);
-        for (int[] offset : FORWARD) {
-            int nx = x + offset[0];
-            int nz = z + offset[1];
+        for (int[] o : FORWARD) {
+            int nx = x + o[0], nz = z + o[1];
             if (layout.inside(nx, nz) && layout.paving(nx, nz) != 0) {
                 other.set(nx, layout.ground(nx, nz), nz);
                 double rise = Math.abs(top - streetTop(level, other));
                 check("steps along paved network", rise <= 0.5, other);
-                if (layout.junction(x, z) && layout.junction(nx, nz)) {
-                    check("built junction within half a block", rise <= 0.5, other);
-                }
+                if (layout.junction(x, z) && layout.junction(nx, nz)) check("built junction within half a block", rise <= 0.5, other);
             }
         }
         for (int offset = 1; offset <= 2; offset++) {
-            other.set(x, y + offset, z);
-            check("headroom", level.getBlockState(other).getCollisionShape(level, other).isEmpty(), other);
+            check("headroom", level.getBlockState(other.set(x, y + offset, z)).getCollisionShape(level, other).isEmpty(), other);
         }
     }
 
     private static double streetTop(ServerLevel level, BlockPos pos) {
         var shape = level.getBlockState(pos).getCollisionShape(level, pos);
-        return shape.isEmpty() ? Double.NEGATIVE_INFINITY : pos.getY() + shape.max(net.minecraft.core.Direction.Axis.Y);
+        return shape.isEmpty() ? Double.NEGATIVE_INFINITY : pos.getY() + shape.max(Direction.Axis.Y);
     }
 
     private void inspectSupports(ServerLevel level) {
-        int radius = layout.radius();
-        int width = 2 * radius + 1;
-        int minX = layout.x() - radius;
-        int minZ = layout.z() - radius;
+        int radius = layout.radius(), width = 2 * radius + 1, minX = layout.x() - radius, minZ = layout.z() - radius;
         int[] distance = new int[width * width];
         java.util.Arrays.fill(distance, -1);
         var queue = new java.util.ArrayDeque<Integer>();
         var pos = new BlockPos.MutableBlockPos();
         for (int z = 0; z < width; z++) {
             for (int x = 0; x < width; x++) {
-                int wx = minX + x;
-                int wz = minZ + z;
-                if (!layout.inside(wx, wz) || layout.paving(wx, wz) == 0) {
-                    continue;
-                }
+                int wx = minX + x, wz = minZ + z;
+                if (!layout.inside(wx, wz) || layout.paving(wx, wz) == 0) continue;
                 int cell = z * width + x;
                 distance[cell] = Integer.MAX_VALUE;
-                pos.set(wx, layout.ground(wx, wz) - 1, wz);
-                if (level.getBlockState(pos).isCollisionShapeFullBlock(level, pos)) {
+                if (level.getBlockState(pos.set(wx, layout.ground(wx, wz) - 1, wz)).isCollisionShapeFullBlock(level, pos)) {
                     distance[cell] = 0;
                     queue.addLast(cell);
                 }
             }
         }
         while (!queue.isEmpty()) {
-            int from = queue.removeFirst();
-            int x = from % width;
-            int z = from / width;
+            int from = queue.removeFirst(), x = from % width, z = from / width;
             if (x > 0) visit(distance, queue, from, from - 1);
             if (x < width - 1) visit(distance, queue, from, from + 1);
             if (z > 0) visit(distance, queue, from, from - width);
             if (z < width - 1) visit(distance, queue, from, from + width);
         }
         for (int cell = 0; cell < distance.length; cell++) {
-            if (distance[cell] >= 0) {
-                check("connected deck within 24 blocks of support", distance[cell] <= 24,
-                        pos.set(minX + cell % width, 0, minZ + cell / width));
-            }
+            if (distance[cell] >= 0) check("connected deck within 24 blocks of support", distance[cell] <= 24,
+                    pos.set(minX + cell % width, 0, minZ + cell / width));
         }
     }
 
     private static void visit(int[] distance, java.util.ArrayDeque<Integer> queue, int from, int to) {
-        if (distance[to] == Integer.MAX_VALUE) {
-            distance[to] = distance[from] + 1;
-            queue.addLast(to);
-        }
+        if (distance[to] == Integer.MAX_VALUE) { distance[to] = distance[from] + 1; queue.addLast(to); }
     }
 
     private int checkBlend(ServerLevel level, int x, int z) {
@@ -704,10 +656,7 @@ public final class CityWorldAudit {
         var pos = new BlockPos.MutableBlockPos();
         while (y > level.getMinY()) {
             var state = level.getBlockState(pos.set(x, y, z));
-            if (state.isCollisionShapeFullBlock(level, pos) && !state.is(BlockTags.LOGS)
-                    && !state.is(BlockTags.LEAVES)) {
-                break;
-            }
+            if (state.isCollisionShapeFullBlock(level, pos) && !state.is(BlockTags.LOGS) && !state.is(BlockTags.LEAVES)) break;
             y--;
         }
         check("built blend matches planned ground", y == expected, pos);
@@ -716,39 +665,29 @@ public final class CityWorldAudit {
 
     private void check(String name, boolean passed, BlockPos pos) {
         Check current = checks.get(name);
-        if (current == null) {
-            checks.put(name, passed ? new Check(0, null) : new Check(1, pos.toShortString()));
-        } else if (!passed) {
-            checks.put(name, new Check(current.failures() + 1,
-                    current.example() == null ? pos.toShortString() : current.example()));
-        }
+        if (current == null) checks.put(name, passed ? new Check(0, null) : new Check(1, pos.toShortString()));
+        else if (!passed) checks.put(name, new Check(current.failures() + 1,
+                current.example() == null ? pos.toShortString() : current.example()));
     }
 
     private static void appendViews(StringBuilder report, Views views) {
-        report.append("spawn ").append(coordinates(views.spawn())).append('\n');
-        report.append("sloping street ").append(coordinates(views.slope())).append('\n');
-        report.append("bridge ").append(coordinates(views.bridge())).append('\n');
-        report.append("waterfront ").append(coordinates(views.waterfront())).append('\n');
-        report.append("blend ").append(coordinates(views.blend())).append('\n');
+        report.append("spawn ").append(coordinates(views.spawn())).append('\n')
+                .append("sloping street ").append(coordinates(views.slope())).append('\n')
+                .append("bridge ").append(coordinates(views.bridge())).append('\n')
+                .append("waterfront ").append(coordinates(views.waterfront())).append('\n')
+                .append("blend ").append(coordinates(views.blend())).append('\n');
     }
 
     private static boolean closer(BlockPos pos, BlockPos candidate, BlockPos anchor) {
-        int dx = pos.getX() - anchor.getX();
-        int dz = pos.getZ() - anchor.getZ();
-        int otherX = candidate.getX() - anchor.getX();
-        int otherZ = candidate.getZ() - anchor.getZ();
-        return dx * dx + dz * dz < otherX * otherX + otherZ * otherZ;
+        int dx = pos.getX() - anchor.getX(), dz = pos.getZ() - anchor.getZ();
+        int ox = candidate.getX() - anchor.getX(), oz = candidate.getZ() - anchor.getZ();
+        return dx * dx + dz * dz < ox * ox + oz * oz;
     }
 
-    private static String coordinates(BlockPos pos) {
-        return pos == null ? "none" : pos.getX() + " " + pos.getY() + " " + pos.getZ();
-    }
+    private static String coordinates(BlockPos pos) { return pos == null ? "none" : pos.getX() + " " + pos.getY() + " " + pos.getZ(); }
 
     private static MessageDigest digest() {
-        try {
-            return MessageDigest.getInstance("SHA-256");
-        } catch (NoSuchAlgorithmException exception) {
-            throw new IllegalStateException(exception);
-        }
+        try { return MessageDigest.getInstance("SHA-256"); }
+        catch (NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
     }
 }

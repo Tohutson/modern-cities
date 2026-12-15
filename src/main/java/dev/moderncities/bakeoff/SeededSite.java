@@ -200,22 +200,19 @@ final class SeededSite {
         var ids = new IdentityHashMap<Polygon, Integer>();
         for (int i = 0; i < parcels.size(); i++) ids.put(parcels.get(i), i);
         var order = Comparator.comparingDouble(Route::area).reversed()
-                .thenComparingInt(route -> route.crossings().size()).thenComparingDouble(Route::span);
+                .thenComparingInt(r -> r.crossings().size()).thenComparingDouble(Route::span);
         var siteCentre = new Coordinate();
         var start = new BitSet(parcels.size());
         start.set(0);
         var best = new Route(List.of(), start, 0, 0);
         List<Route> routes = List.of(best);
-        // Keep alternatives across each channel: the shortest span can block a
-        // later crossing within 420 m, even if that crossing is on a different river.
         while (!routes.isEmpty()) {
             var next = new ArrayList<Route>();
             for (Route route : routes) {
                 for (Crossing option : options) {
                     int a = ids.get(option.a()), b = ids.get(option.b());
                     if (route.reached().get(a) == route.reached().get(b)
-                            || route.crossings().stream().anyMatch(crossing ->
-                            crossing.centre().distance(option.centre()) < BRIDGE_SPACING)) continue;
+                            || route.crossings().stream().anyMatch(c -> c.centre().distance(option.centre()) < BRIDGE_SPACING)) continue;
                     int target = route.reached().get(a) ? b : a;
                     double gained = parcels.get(target).getArea();
                     if (gained < substantial) continue;
@@ -228,37 +225,31 @@ final class SeededSite {
             }
             next.sort(order);
             var seen = new HashSet<List<Long>>();
-            routes = next.stream().filter(route -> seen.add(route.crossings().stream()
-                    .map(crossing -> Math.round(crossing.centre().x / 32) * 65536
-                            + Math.round(crossing.centre().y / 32))
-                    .sorted().toList())).limit(48).toList();
+            routes = next.stream().filter(r -> seen.add(r.crossings().stream()
+                    .map(c -> Math.round(c.centre().x / 32) * 65536 + Math.round(c.centre().y / 32)).sorted().toList()))
+                    .limit(48).toList();
             if (!routes.isEmpty() && order.compare(routes.getFirst(), best) < 0) best = routes.getFirst();
         }
         var selected = new ArrayList<>(best.crossings());
         BitSet reached = best.reached();
         double largeParcel = substantial * 4;
         var pairCounts = new java.util.HashMap<Long, Integer>();
-        for (Crossing crossing : selected) {
-            pairCounts.merge(pairKey(ids, crossing), 1, Integer::sum);
-        }
+        for (Crossing c : selected) pairCounts.merge(pairKey(ids, c), 1, Integer::sum);
         Set<Crossing> riverSet = Collections.newSetFromMap(new IdentityHashMap<>());
         riverSet.addAll(riverCrossings);
         var centralRiver = riverCrossings.stream()
-                .filter(option -> eligibleExtra(option, ids, reached, parcels, substantial))
+                .filter(o -> eligibleExtra(o, ids, reached, parcels, substantial))
                 .sorted(Comparator.<Crossing, Boolean>comparing(c -> c.a() == c.b())
                         .thenComparingDouble(c -> c.centre().distance(siteCentre))
                         .thenComparingDouble(c -> c.span().getLength())
-                        .thenComparingDouble(c -> c.centre().x)
-                        .thenComparingDouble(c -> c.centre().y))
+                        .thenComparingDouble(c -> c.centre().x).thenComparingDouble(c -> c.centre().y))
                 .toList();
         addExtras(centralRiver, selected, riverSet, ids, pairCounts, 2, 180);
-        // Allow well-separated second/third crossings between already-reached large parcels.
         var extras = options.stream()
-                .filter(option -> eligibleExtra(option, ids, reached, parcels, largeParcel))
+                .filter(o -> eligibleExtra(o, ids, reached, parcels, largeParcel))
                 .sorted(Comparator.<Crossing, Boolean>comparing(c -> c.a() == c.b())
                         .thenComparingDouble(c -> c.span().getLength())
-                        .thenComparingDouble(c -> c.centre().x)
-                        .thenComparingDouble(c -> c.centre().y))
+                        .thenComparingDouble(c -> c.centre().x).thenComparingDouble(c -> c.centre().y))
                 .toList();
         addExtras(extras, selected, riverSet, ids, pairCounts, Integer.MAX_VALUE, BRIDGE_SPACING);
         return selected;
@@ -267,9 +258,7 @@ final class SeededSite {
     private static boolean eligibleExtra(Crossing option, IdentityHashMap<Polygon, Integer> ids,
                                          BitSet reached, List<Polygon> parcels, double largeParcel) {
         int a = ids.get(option.a()), b = ids.get(option.b());
-        return reached.get(a) && reached.get(b)
-                && parcels.get(a).getArea() >= largeParcel
-                && parcels.get(b).getArea() >= largeParcel;
+        return reached.get(a) && reached.get(b) && parcels.get(a).getArea() >= largeParcel && parcels.get(b).getArea() >= largeParcel;
     }
 
     private static long pairKey(IdentityHashMap<Polygon, Integer> ids, Crossing crossing) {
@@ -278,17 +267,14 @@ final class SeededSite {
     }
 
     private static void addExtras(List<Crossing> candidates, List<Crossing> selected, Set<Crossing> riverSet,
-                                  IdentityHashMap<Polygon, Integer> ids, Map<Long, Integer> pairCounts, int limit,
-                                  double channelSpacing) {
+                                  IdentityHashMap<Polygon, Integer> ids, Map<Long, Integer> pairCounts, int limit, double channelSpacing) {
         int added = 0;
         for (Crossing option : candidates) {
             if (added >= limit) break;
             long key = pairKey(ids, option);
             if (pairCounts.getOrDefault(key, 0) >= MAX_PAIR_BRIDGES) continue;
-            if (selected.stream().anyMatch(crossing -> crossing.centre().distance(option.centre())
-                    < (riverSet.contains(crossing) ? BRIDGE_SPACING : channelSpacing))) {
-                continue;
-            }
+            if (selected.stream().anyMatch(c -> c.centre().distance(option.centre())
+                    < (riverSet.contains(c) ? BRIDGE_SPACING : channelSpacing))) continue;
             selected.add(option);
             pairCounts.merge(key, 1, Integer::sum);
             added++;
