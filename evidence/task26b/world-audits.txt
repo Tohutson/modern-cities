@@ -1,0 +1,136 @@
+Task 26b whole-world verification
+
+evidence/city-world/task26b-final-4396-640-forward/
+
+Seed 4396, radius 640, centre 147 -428
+Surveyed 1286729 city columns, 148332 paved columns, 197793 wet columns and 769062 blend pairs after 120 fluid ticks
+Largest bridge rise above water 9.5 blocks
+Largest immediate city bank rise above water 9 blocks
+Layout SHA-256 b6fe81d075eabdc453a7c156d9d38d296bed7fee684941db95759abc3080fc06
+City blocks SHA-256 c29d4a75f4bb9b604c5f0def398dbcd945ab7be9b563822ffc886a31bf8d14ac
+Dry blend grade SHA-256 519d0455e030f086c5ca5de493a2dbd5fca8f1e5821df1ceec6c097c1c97491a
+All blend blocks SHA-256 12cae24dbd2d9f24f7fb58ee622b6f3c27526c533d9264cc1467050c6d1bb8d9
+Eight-block exterior SHA-256 26f8c3c8ccbf0a944fa3140e88aea22a963ddf2122f78bae87c41a4fa50090e5
+Generated 9409 chunks with batches of 64 (forward) in 241.183s
+water chunks ticking = 0 failures
+no vanilla structure starts in city = 0 failures
+settled engineered outlet = 0 failures
+built blend matches planned ground = 0 failures
+one-block blend rise except vanilla rim = 0 failures
+planting rooted on planned ground = 0 failures
+solid below city = 0 failures
+dry above waterline = 0 failures
+settled water = 0 failures
+natural bank meets water within three blocks = 17879 failures (first at 46, 67, -1058)
+street has a walking surface = 0 failures
+steps along paved network = 0 failures
+headroom = 0 failures
+built junction within half a block = 0 failures
+air in bridge span = 0 failures
+connected deck within 24 blocks of support = 0 failures
+safe city spawn = 0 failures
+in-city structure candidates rejected = 0 failures
+structure searches stay outside = 0 failures
+local design grade = 0 failures
+collector design grade = 0 failures
+arterial design grade = 0 failures
+junction design grade = 0 failures
+
+evidence/city-world/task26b-final-4396-640-reverse/
+
+Seed 4396, radius 640, centre 147 -428
+Surveyed 1286729 city columns, 148332 paved columns, 197793 wet columns and 769062 blend pairs after 120 fluid ticks
+Largest bridge rise above water 9.5 blocks
+Largest immediate city bank rise above water 9 blocks
+Layout SHA-256 b6fe81d075eabdc453a7c156d9d38d296bed7fee684941db95759abc3080fc06
+City blocks SHA-256 c29d4a75f4bb9b604c5f0def398dbcd945ab7be9b563822ffc886a31bf8d14ac
+Dry blend grade SHA-256 519d0455e030f086c5ca5de493a2dbd5fca8f1e5821df1ceec6c097c1c97491a
+All blend blocks SHA-256 12cae24dbd2d9f24f7fb58ee622b6f3c27526c533d9264cc1467050c6d1bb8d9
+Eight-block exterior SHA-256 9ca79449131af0ecde683298a54df3e65fe37d4ccd801fadd728c9c721e1c021
+Generated 9409 chunks with batches of 64 (reverse) in 206.832s
+water chunks ticking = 0 failures
+no vanilla structure starts in city = 0 failures
+settled engineered outlet = 0 failures
+built blend matches planned ground = 0 failures
+one-block blend rise except vanilla rim = 0 failures
+planting rooted on planned ground = 0 failures
+solid below city = 0 failures
+dry above waterline = 0 failures
+settled water = 0 failures
+natural bank meets water within three blocks = 17879 failures (first at 46, 67, -1058)
+street has a walking surface = 0 failures
+steps along paved network = 0 failures
+headroom = 0 failures
+built junction within half a block = 0 failures
+air in bridge span = 0 failures
+connected deck within 24 blocks of support = 0 failures
+safe city spawn = 0 failures
+in-city structure candidates rejected = 0 failures
+structure searches stay outside = 0 failures
+local design grade = 0 failures
+collector design grade = 0 failures
+arterial design grade = 0 failures
+junction design grade = 0 failures
+
+evidence/city-world/task26b-final-4396-640-shuffled/
+
+Seed 4396, radius 640, centre 147 -428
+Surveyed 1286729 city columns, 148332 paved columns, 197793 wet columns and 769062 blend pairs after 120 fluid ticks
+Largest bridge rise above water 9.5 blocks
+Largest immediate city bank rise above water 9 blocks
+Layout SHA-256 b6fe81d075eabdc453a7c156d9d38d296bed7fee684941db95759abc3080fc06
+City blocks SHA-256 c29d4a75f4bb9b604c5f0def398dbcd945ab7be9b563822ffc886a31bf8d14ac
+Dry blend grade SHA-256 519d0455e030f086c5ca5de493a2dbd5fca8f1e5821df1ceec6c097c1c97491a
+All blend blocks SHA-256 12cae24dbd2d9f24f7fb58ee622b6f3c27526c533d9264cc1467050c6d1bb8d9
+Eight-block exterior SHA-256 a0a7e6743c792a01354df2777c8c1a58100434b07d1058f5f10ef66d2abd517d
+Generated 9409 chunks with batches of 64 (shuffled) in 284.453s
+water chunks ticking = 0 failures
+no vanilla structure starts in city = 0 failures
+settled engineered outlet = 0 failures
+built blend matches planned ground = 0 failures
+one-block blend rise except vanilla rim = 0 failures
+planting rooted on planned ground = 0 failures
+solid below city = 0 failures
+dry above waterline = 0 failures
+settled water = 0 failures
+natural bank meets water within three blocks = 17879 failures (first at 46, 67, -1058)
+street has a walking surface = 0 failures
+steps along paved network = 0 failures
+headroom = 0 failures
+built junction within half a block = 0 failures
+air in bridge span = 0 failures
+connected deck within 24 blocks of support = 0 failures
+safe city spawn = 0 failures
+in-city structure candidates rejected = 0 failures
+structure searches stay outside = 0 failures
+local design grade = 0 failures
+collector design grade = 0 failures
+arterial design grade = 0 failures
+junction design grade = 0 failures
+
+evidence/city-world/task26b-indexed-4396-2000-forward/
+
+No complete world audit at the time of this comparison.
+
+evidence/city-world/task26b-indexed-4396-2000-reverse/
+
+No complete world audit at the time of this comparison.
+
+evidence/city-world/task26b-indexed-4396-2000-shuffled/
+
+No complete world audit at the time of this comparison.
+
+Wet site independent preview JVMs
+
+wet-final-plan plan SHA-256 0a8554178610171513e7fdb2e8154b5d385f549d3c7a6da9ff8212bc4fe5eaea; exact-column SHA-256 66957f6a13ce8d7f2bac34a64868f4ca8320649dae5fd290a008a6c6c083e3ff
+wet-final-jvm2 plan SHA-256 0a8554178610171513e7fdb2e8154b5d385f549d3c7a6da9ff8212bc4fe5eaea; exact-column SHA-256 66957f6a13ce8d7f2bac34a64868f4ca8320649dae5fd290a008a6c6c083e3ff
+Maximum grades arterial 7.70%, collector 7.17%, local 11.94%
+Maximum landing grade 0.00%; maximum centreline step 0.5 blocks.
+Bridge minimum clearances 5.5, 5.0, 6.0 blocks.
+Block columns 3025104
+Block errors 0
+Water level steps 0
+Water mask changes 0
+Blend conflicts 0
+Water conflicts 0
+Tallest inherited bank (m) 10.0

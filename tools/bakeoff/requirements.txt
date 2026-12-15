@@ -1,0 +1,6 @@
+pillow>=11
+pyproj>=3.7
+pyshp>=3.0
+shapely>=2.1
+matplotlib>=3.9
+numpy>=2

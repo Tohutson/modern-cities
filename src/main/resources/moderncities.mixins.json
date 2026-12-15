@@ -1,0 +1,6 @@
+{
+  "required": true,
+  "package": "dev.moderncities.mixin",
+  "mixins": ["MinecraftServerMixin", "ChunkStatusTasksMixin", "ChunkAccessMixin", "WorldGenRegionMixin", "OreFeatureMixin", "BulkSectionAccessMixin", "StructureManagerMixin", "LightEngineMixin", "FlowingFluidMixin", "ServerChunkCacheInvoker"],
+  "injectors": {"defaultRequire": 1}
+}

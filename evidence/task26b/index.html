@@ -1,0 +1,82 @@
+<!doctype html><meta charset="utf-8"><title>Network repair</title>
+<style>body{font:16px system-ui;max-width:75rem;margin:2rem auto}img{max-width:100%;height:auto;display:block;margin:.75rem 0}</style>
+<h1>Network repair</h1><p>Matched framing, north up. Loop crops show streets before Task 26 pruning on the left and the repaired plan on the right. Other panels use the finished Task 26 plan on the left. Green includes parks and natural land.</p><p>The original 640 crossing entered a 0.67 ha parcel. One landing was about 126 m from a usable street, so the crossing never attached. The old search followed the planned river and missed native-water channels cutting off three parcels of 15.6–21.0 ha. The contrasting Task 22 preview used deliberately placed crossings and edited water. The self-generated cities inherit the 16 m water survey, which cuts off other parcels.</p><p>Growth tests proposed streets for no more than 45 m of close parallel alignment within 12 degrees, with separation of 60 m in the core and strip, 70 m in pre-war and 80 m in post-war. Main-road junctions need 60 m of separation. The final audit still finds intersections formed during graph assembly and unused ends. Crossing search includes inherited channels, screens straight dry approaches and crossing angles of about 70 degrees, and keeps crossings at least 500 m apart. It prioritizes dry parcels at least 2% of the city footprint (2.57 ha at 640 and 25.13 ha at 2,000).</p><p><a href="world-audits.txt">World audits and hashes</a> · <a href="client-thread-dump.txt">Screenshot client stall</a></p>
+<h2>4396-640</h2>
+<p>World plan.</p>
+<p>Coverage 97.4%. Park 4.1%. Natural land 2.52 ha (2.0%). Park plus natural land 6.0%. Bridges 3. Task 26 removed 857 m from the prior network (retained geometry matched within 5 mm).</p>
+<p>The Task 26 deletion pass is off. Normal graph finishing pruned 1915 m of ends and discarded 0 m of disconnected streets.</p>
+<p><a href="4396-640/scores.json">Street, pavement and bake-off checks</a></p>
+<p>Parallel runs 0 to 0, stubs 0 to 2, main-road links under 60 m 5 (Task 26 counted 0 under its own threshold). Core continuity 30.8% before Task 26 and 33.9% now. Thin blocks 37.8%. Post-war four-way 9.7%, dead-end 32.3%.</p>
+<p>Components 1. Road overlaps with water 0. Junctions in the shore buffer 0. Planned pavement step violations 0.</p>
+<p>1 of 4 changed post-war enclosures have a close replacement. The comparison polygonizes streets within the post-war district and compares overlapping faces.</p>
+<p>The three crossings connect previously green parcels, with straight spans visible at the two outer banks. The fragmented core still reads as streets on separate banks. A long southern arterial bounds the new streets. The old waterfront loop is replaced by an angular bend.</p>
+<a href="4396-640/pair-01.png"><img src="4396-640/pair-01.png" alt="Matched network crop"></a>
+<a href="4396-640/pair-02.png"><img src="4396-640/pair-02.png" alt="Matched network crop"></a>
+<a href="4396-640/pair-03.png"><img src="4396-640/pair-03.png" alt="Matched network crop"></a>
+<a href="4396-640/pair-04.png"><img src="4396-640/pair-04.png" alt="Matched network crop"></a>
+<a href="4396-640/pair-05.png"><img src="4396-640/pair-05.png" alt="Matched network crop"></a>
+<a href="4396-640/pair-06.png"><img src="4396-640/pair-06.png" alt="Matched network crop"></a>
+<a href="4396-640/pair-07.png"><img src="4396-640/pair-07.png" alt="Matched network crop"></a>
+<a href="4396-640/pair-08.png"><img src="4396-640/pair-08.png" alt="Matched network crop"></a>
+<a href="4396-640/pair-09.png"><img src="4396-640/pair-09.png" alt="Matched network crop"></a>
+<a href="4396-640/pair-10.png"><img src="4396-640/pair-10.png" alt="Matched network crop"></a>
+<a href="4396-640/pair-11.png"><img src="4396-640/pair-11.png" alt="Matched network crop"></a>
+<a href="4396-640/pair-12.png"><img src="4396-640/pair-12.png" alt="Matched network crop"></a>
+<h2>4396-2000</h2>
+<p>World plan.</p>
+<p>Coverage 48.0%. Park 5.8%. Natural land 94.26 ha (7.5%). Park plus natural land 13.3%. Bridges 1. Task 26 removed 3390 m from the prior network (retained geometry matched within 5 mm).</p>
+<p>The Task 26 deletion pass is off. Normal graph finishing pruned 21305 m of ends and discarded 54135 m of disconnected streets.</p>
+<p><a href="4396-2000/scores.json">Street, pavement and bake-off checks</a></p>
+<p>Parallel runs 0 to 1, stubs 0 to 4, main-road links under 60 m 15 (Task 26 counted 0 under its own threshold). Core continuity 70.4% before Task 26 and 15.8% now. Thin blocks 28.5%. Post-war four-way 15.4%, dead-end 23.1%.</p>
+<p>Components 1. Road overlaps with water 0. Junctions in the shore buffer 0. Planned pavement step violations 0.</p>
+<p>0 of 2 changed post-war enclosures have a close replacement. The comparison polygonizes streets within the post-war district and compares overlapping faces.</p>
+<p>The new western span has a straight approach and serves a land pocket. Six of the seven approved crossings never joined the retained network. The two Task 26 spans and much of the grid east of the river are absent. Neither changed post-war enclosure has a close match. An offline trial keeping both old crossings plus the new western one reduced discarded street length to 4.2 km, but still covered only about 62% of eligible land. A larger trial reached about 77% with seven crossings. Neither trial was applied.</p>
+<a href="4396-2000/pair-01.png"><img src="4396-2000/pair-01.png" alt="Matched network crop"></a>
+<a href="4396-2000/pair-02.png"><img src="4396-2000/pair-02.png" alt="Matched network crop"></a>
+<a href="4396-2000/pair-03.png"><img src="4396-2000/pair-03.png" alt="Matched network crop"></a>
+<a href="4396-2000/pair-04.png"><img src="4396-2000/pair-04.png" alt="Matched network crop"></a>
+<a href="4396-2000/pair-05.png"><img src="4396-2000/pair-05.png" alt="Matched network crop"></a>
+<a href="4396-2000/pair-06.png"><img src="4396-2000/pair-06.png" alt="Matched network crop"></a>
+<h2>wet</h2>
+<p>Wet preview.</p>
+<p>Coverage 80.2%. Park 6.4%. Natural land 84.20 ha (6.7%). Park plus natural land 13.1%. Bridges 3. Task 26 removed 18159 m from the prior network (retained geometry matched within 5 mm).</p>
+<p>The Task 26 deletion pass is off. Normal graph finishing pruned 14135 m of ends and discarded 348 m of disconnected streets.</p>
+<p><a href="wet/scores.json">Street, pavement and bake-off checks</a></p>
+<p>Parallel runs 25 to 7, stubs 0 to 10, main-road links under 60 m 29 (Task 26 counted 1 under its own threshold). Core continuity 55.8% before Task 26 and 31.3% now. Thin blocks 29.3%. Post-war four-way 14.1%, dead-end 31.7%.</p>
+<p>Components 1. Road overlaps with water 0. Junctions in the shore buffer 0. Planned pavement step violations 0.</p>
+<p>11 of 29 changed post-war enclosures have a close replacement. The comparison polygonizes streets within the post-war district and compares overlapping faces.</p>
+<p>All three spans remain and the north and east grids still read. The core has fewer complete crossings of its grid, and the southern subdivision has an arterial and close-packed angular loops, with gaps toward the west. Some surviving north-side loops are smaller and more angular.</p>
+<a href="wet/pair-01.png"><img src="wet/pair-01.png" alt="Matched network crop"></a>
+<a href="wet/pair-02.png"><img src="wet/pair-02.png" alt="Matched network crop"></a>
+<a href="wet/pair-03.png"><img src="wet/pair-03.png" alt="Matched network crop"></a>
+<a href="wet/pair-04.png"><img src="wet/pair-04.png" alt="Matched network crop"></a>
+<a href="wet/pair-05.png"><img src="wet/pair-05.png" alt="Matched network crop"></a>
+<a href="wet/pair-06.png"><img src="wet/pair-06.png" alt="Matched network crop"></a>
+<a href="wet/pair-07.png"><img src="wet/pair-07.png" alt="Matched network crop"></a>
+<a href="wet/pair-08.png"><img src="wet/pair-08.png" alt="Matched network crop"></a>
+<a href="wet/pair-09.png"><img src="wet/pair-09.png" alt="Matched network crop"></a>
+<a href="wet/pair-10.png"><img src="wet/pair-10.png" alt="Matched network crop"></a>
+<a href="wet/pair-11.png"><img src="wet/pair-11.png" alt="Matched network crop"></a>
+<a href="wet/pair-12.png"><img src="wet/pair-12.png" alt="Matched network crop"></a>
+<a href="wet/pair-13.png"><img src="wet/pair-13.png" alt="Matched network crop"></a>
+<a href="wet/pair-14.png"><img src="wet/pair-14.png" alt="Matched network crop"></a>
+<a href="wet/pair-15.png"><img src="wet/pair-15.png" alt="Matched network crop"></a>
+<a href="wet/pair-16.png"><img src="wet/pair-16.png" alt="Matched network crop"></a>
+<a href="wet/pair-17.png"><img src="wet/pair-17.png" alt="Matched network crop"></a>
+<a href="wet/pair-18.png"><img src="wet/pair-18.png" alt="Matched network crop"></a>
+<a href="wet/pair-19.png"><img src="wet/pair-19.png" alt="Matched network crop"></a>
+<a href="wet/pair-20.png"><img src="wet/pair-20.png" alt="Matched network crop"></a>
+<a href="wet/pair-21.png"><img src="wet/pair-21.png" alt="Matched network crop"></a>
+<a href="wet/pair-22.png"><img src="wet/pair-22.png" alt="Matched network crop"></a>
+<a href="wet/pair-23.png"><img src="wet/pair-23.png" alt="Matched network crop"></a>
+<a href="wet/pair-24.png"><img src="wet/pair-24.png" alt="Matched network crop"></a>
+<a href="wet/pair-25.png"><img src="wet/pair-25.png" alt="Matched network crop"></a>
+<a href="wet/pair-26.png"><img src="wet/pair-26.png" alt="Matched network crop"></a>
+<a href="wet/pair-27.png"><img src="wet/pair-27.png" alt="Matched network crop"></a>
+<a href="wet/pair-28.png"><img src="wet/pair-28.png" alt="Matched network crop"></a>
+<a href="wet/pair-29.png"><img src="wet/pair-29.png" alt="Matched network crop"></a>
+<a href="wet/pair-30.png"><img src="wet/pair-30.png" alt="Matched network crop"></a>
+<a href="wet/pair-31.png"><img src="wet/pair-31.png" alt="Matched network crop"></a>
+<a href="wet/pair-32.png"><img src="wet/pair-32.png" alt="Matched network crop"></a>
+<a href="wet/pair-33.png"><img src="wet/pair-33.png" alt="Matched network crop"></a>
+<a href="wet/pair-34.png"><img src="wet/pair-34.png" alt="Matched network crop"></a>

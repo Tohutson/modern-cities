@@ -1,0 +1,1729 @@
+{
+  "scores": {
+    "graph_sha256": "2c65f5fb78ec96cda81a63732fb2969eb5afa80b6afa4cb40d61e5c0e246a3c9",
+    "planning_seconds": 0.0,
+    "metrics_seconds": 5.347870374971535,
+    "centrality_roots": 192,
+    "angle_tolerance_degrees": 3,
+    "metres_per_unit": 1,
+    "districts": {
+      "whole city": {
+        "band": "whole",
+        "land_km2": 9.506109540865799,
+        "nodes": 556,
+        "connected_components": 1,
+        "unserved_land_ha": 62.32411549046994,
+        "unreached_land_share": 0.2640188473865839,
+        "coverage_share": 0.8019292114180233,
+        "covered_km2": 6.301707493126378,
+        "grid_continuity_share": 0.38661236903976776,
+        "intersections_km2": 80.93044632050683,
+        "intersections_eligible_km2": 64.90048899751271,
+        "share_4way": 0.2068345323741007,
+        "share_3way": 0.7086330935251799,
+        "share_dead_end": 0.08273381294964029,
+        "mean_degree": 3.0449640287769784,
+        "segments": 922,
+        "mean_segment_m": 95.28119139179111,
+        "median_segment_m": 81.28572012261472,
+        "circuity": 1.1290284608030086,
+        "blocks": 287,
+        "median_block_ha": 0.5858969159000003,
+        "median_block_short_m": 78.464,
+        "median_block_long_m": 110.0,
+        "median_block_aspect": 1.7076987480696695,
+        "thin_block_share": 0.2926829268292683,
+        "street_spacing_m": 116.37793761076256,
+        "arterial_spacing_m": 1617.689729192532,
+        "entropy_nats": 3.3209563114470373,
+        "order_phi": 0.2250263232087234,
+        "grains": 4,
+        "grain_order_phi": 0.6102057016305475,
+        "dominant_grain_share": 0.11023147999206985,
+        "grain_coherence": 0.8202251666465543,
+        "grain_coverage": 0.3107965030317613,
+        "grain_boundary_interior": 0.007762233971756686,
+        "grain_neighbor_delta_deg": 19.141836165272746,
+        "betweenness_gini": 0.8188828932249568,
+        "park_share": 0.17335433500230574,
+        "median_park_ha": 82.39626489579322,
+        "non_bridge_water_edges": 0,
+        "junctions_in_buffer": 0,
+        "junctions_in_water": 0,
+        "bridges": 3,
+        "bridge_budget": 3,
+        "bridge_sites_used": 3,
+        "bridges_off_site": 0,
+        "angle_stress": 0.37655651642665317,
+        "mileage_arterial": 0.06539043389271083,
+        "mileage_collector": 0.11309294372051036,
+        "mileage_local": 0.8215166223867789
+      },
+      "Dense core": {
+        "band": "dense",
+        "land_km2": 0.9760097032172007,
+        "nodes": 49,
+        "connected_components": 1,
+        "unserved_land_ha": 0.2041432925067791,
+        "unreached_land_share": 0.16590186074276295,
+        "coverage_share": 0.757441795213174,
+        "covered_km2": 0.6965286971179936,
+        "grid_continuity_share": 0.31268007624619143,
+        "intersections_km2": 68.91316926152246,
+        "intersections_eligible_km2": 52.19771463927689,
+        "share_4way": 0.2857142857142857,
+        "share_3way": 0.6938775510204082,
+        "share_dead_end": 0.02040816326530612,
+        "mean_degree": 3.2448979591836733,
+        "segments": 88,
+        "mean_segment_m": 119.48476904023266,
+        "median_segment_m": 90.37291540390592,
+        "circuity": 1.1564009971660394,
+        "blocks": 30,
+        "median_block_ha": 0.7897767442250001,
+        "median_block_short_m": 89.35249999999999,
+        "median_block_long_m": 131.033,
+        "median_block_aspect": 1.7693015780313128,
+        "thin_block_share": 0.36666666666666664,
+        "street_spacing_m": 137.56000039732402,
+        "arterial_spacing_m": 1677.2043128192383,
+        "entropy_nats": 2.9736206889177,
+        "order_phi": 0.47827923393847316,
+        "grains": 2,
+        "grain_order_phi": 0.9948281485927467,
+        "dominant_grain_share": 0.13881849679861993,
+        "grain_coherence": 0.8433734993308827,
+        "grain_coverage": 0.16958356341346395,
+        "grain_boundary_interior": 0.041669758755066864,
+        "grain_neighbor_delta_deg": 31.010798025756273,
+        "betweenness_gini": 0.7636798444126175,
+        "park_share": 0.05781624211770072,
+        "median_park_ha": 5.642921331043092,
+        "non_bridge_water_edges": 0,
+        "junctions_in_buffer": 0,
+        "junctions_in_water": 0,
+        "bridges": 1,
+        "bridge_budget": 3,
+        "bridge_sites_used": 1,
+        "bridges_off_site": 0,
+        "angle_stress": 0.41473386890772423,
+        "mileage_arterial": 0.10447014082463836,
+        "mileage_collector": 0.5013900136995719,
+        "mileage_local": 0.3941398454757898
+      },
+      "Commercial strip": {
+        "band": "retail",
+        "land_km2": 0.6860155042530214,
+        "nodes": 19,
+        "connected_components": 1,
+        "unserved_land_ha": 14.320205987534353,
+        "unreached_land_share": 0.7060300310382203,
+        "coverage_share": 0.4478144188612864,
+        "covered_km2": 0.17672127815326605,
+        "grid_continuity_share": 0.18431152724039948,
+        "intersections_km2": 107.51393492933977,
+        "intersections_eligible_km2": 48.14629028987245,
+        "share_4way": 0.0,
+        "share_3way": 1.0,
+        "share_dead_end": 0.0,
+        "mean_degree": 3,
+        "segments": 36,
+        "mean_segment_m": 62.56612641331851,
+        "median_segment_m": 63.23701625922323,
+        "circuity": 1.0696955771231957,
+        "blocks": 11,
+        "median_block_ha": 0.17314435549999938,
+        "median_block_short_m": 45.113,
+        "median_block_long_m": 74.36755955388074,
+        "median_block_aspect": 1.620653875699101,
+        "thin_block_share": 0.36363636363636365,
+        "street_spacing_m": null,
+        "arterial_spacing_m": null,
+        "entropy_nats": 2.9109792655273425,
+        "order_phi": 0.518637225774711,
+        "grains": 1,
+        "grain_order_phi": 0.8261037553581048,
+        "dominant_grain_share": 0.08494161562376253,
+        "grain_coherence": 0.7679778016777162,
+        "grain_coverage": 0.08494161562376254,
+        "grain_boundary_interior": 0.0,
+        "grain_neighbor_delta_deg": null,
+        "betweenness_gini": 0.7469633747087652,
+        "park_share": 0.42474971848451104,
+        "median_park_ha": 29.138489230748068,
+        "non_bridge_water_edges": 0,
+        "junctions_in_buffer": 0,
+        "junctions_in_water": 0,
+        "bridges": 0,
+        "bridge_budget": 3,
+        "bridge_sites_used": 0,
+        "bridges_off_site": 0,
+        "angle_stress": 0.2388133650706188,
+        "mileage_arterial": 0.16457051170364306,
+        "mileage_collector": 0.24387840683792192,
+        "mileage_local": 0.5915510814584349
+      },
+      "Pre-war residential": {
+        "band": "prewar",
+        "land_km2": 4.254086045416773,
+        "nodes": 346,
+        "connected_components": 1,
+        "unserved_land_ha": 18.50256852564039,
+        "unreached_land_share": 0.05986580477508596,
+        "coverage_share": 0.9224357048071902,
+        "covered_km2": 3.753446561227564,
+        "grid_continuity_share": 0.49622769719545845,
+        "intersections_km2": 92.1819438097557,
+        "intersections_eligible_km2": 85.03191630864879,
+        "share_4way": 0.23410404624277456,
+        "share_3way": 0.7630057803468208,
+        "share_dead_end": 0.0,
+        "mean_degree": 3.239884393063584,
+        "segments": 614,
+        "mean_segment_m": 86.08042436191597,
+        "median_segment_m": 77.5123826624791,
+        "circuity": 1.132849496008366,
+        "blocks": 211,
+        "median_block_ha": 0.4762113999999997,
+        "median_block_short_m": 73.08518211323498,
+        "median_block_long_m": 106.67084798570099,
+        "median_block_aspect": 1.7076987480696695,
+        "thin_block_share": 0.3222748815165877,
+        "street_spacing_m": 117.17828980093701,
+        "arterial_spacing_m": null,
+        "entropy_nats": 3.090421244809676,
+        "order_phi": 0.39868989598481763,
+        "grains": 4,
+        "grain_order_phi": 0.6223518668786948,
+        "dominant_grain_share": 0.1804515685109822,
+        "grain_coherence": 0.8296837335400092,
+        "grain_coverage": 0.454665349711351,
+        "grain_boundary_interior": 0.0017223605082436735,
+        "grain_neighbor_delta_deg": 10.89614490534234,
+        "betweenness_gini": 0.811158247830174,
+        "park_share": 0.04349363959286748,
+        "median_park_ha": 18.502568525640392,
+        "non_bridge_water_edges": 0,
+        "junctions_in_buffer": 0,
+        "junctions_in_water": 0,
+        "bridges": 1,
+        "bridge_budget": 3,
+        "bridge_sites_used": 1,
+        "bridges_off_site": 0,
+        "angle_stress": null,
+        "mileage_arterial": 0.010113685411279143,
+        "mileage_collector": 0.07747823369386568,
+        "mileage_local": 0.9124080808948551
+      },
+      "Post-war residential": {
+        "band": "postwar",
+        "land_km2": 2.7769215907816176,
+        "nodes": 142,
+        "connected_components": 1,
+        "unserved_land_ha": 29.0114271929851,
+        "unreached_land_share": 0.3383800609411943,
+        "coverage_share": 0.6768481524543642,
+        "covered_km2": 1.6750109566275666,
+        "grid_continuity_share": 0.26613952118321105,
+        "intersections_km2": 57.91006895578632,
+        "intersections_eligible_km2": 39.196323181228806,
+        "share_4way": 0.14084507042253522,
+        "share_3way": 0.5422535211267606,
+        "share_dead_end": 0.31690140845070425,
+        "mean_degree": 2.507042253521127,
+        "segments": 184,
+        "mean_segment_m": 120.80890042714711,
+        "median_segment_m": 89.51574685008696,
+        "circuity": 1.1147952270879926,
+        "blocks": 35,
+        "median_block_ha": 1.148280916949999,
+        "median_block_short_m": 103.11030705221197,
+        "median_block_long_m": 172.03636107724944,
+        "median_block_aspect": 1.6183559861836894,
+        "thin_block_share": 0.02857142857142857,
+        "street_spacing_m": 97.83608001135379,
+        "arterial_spacing_m": 1255.6181620990305,
+        "entropy_nats": 3.326832662734221,
+        "order_phi": 0.22031207443610235,
+        "grains": 3,
+        "grain_order_phi": 0.6914840380410578,
+        "dominant_grain_share": 0.2406977033162548,
+        "grain_coherence": 0.7832380829988242,
+        "grain_coverage": 0.37026333390486726,
+        "grain_boundary_interior": 0.04127763374444163,
+        "grain_neighbor_delta_deg": 15.518565564719623,
+        "betweenness_gini": 0.7700183236469531,
+        "park_share": 0.10882542592005795,
+        "median_park_ha": 30.21996748634144,
+        "non_bridge_water_edges": 0,
+        "junctions_in_buffer": 0,
+        "junctions_in_water": 0,
+        "bridges": 1,
+        "bridge_budget": 3,
+        "bridge_sites_used": 1,
+        "bridges_off_site": 0,
+        "angle_stress": null,
+        "mileage_arterial": 0.16631707837533055,
+        "mileage_collector": 0.0043398689636936156,
+        "mileage_local": 0.829343052660976
+      },
+      "Park": {
+        "band": "park",
+        "land_km2": 0.8130766971971679,
+        "nodes": 0,
+        "connected_components": 0,
+        "unserved_land_ha": 0.28577049180327874,
+        "unreached_land_share": 0.8230386272054329,
+        "coverage_share": 0.0,
+        "covered_km2": 0.0,
+        "grid_continuity_share": 4.8490078145990455e-15,
+        "intersections_km2": null,
+        "intersections_eligible_km2": 0.0,
+        "share_4way": null,
+        "share_3way": null,
+        "share_dead_end": null,
+        "mean_degree": null,
+        "segments": 0,
+        "mean_segment_m": null,
+        "median_segment_m": null,
+        "circuity": null,
+        "blocks": 0,
+        "median_block_ha": null,
+        "median_block_short_m": null,
+        "median_block_long_m": null,
+        "median_block_aspect": null,
+        "thin_block_share": null,
+        "street_spacing_m": null,
+        "arterial_spacing_m": null,
+        "entropy_nats": null,
+        "order_phi": null,
+        "grains": 0,
+        "grain_order_phi": null,
+        "dominant_grain_share": null,
+        "grain_coherence": null,
+        "grain_coverage": null,
+        "grain_boundary_interior": null,
+        "grain_neighbor_delta_deg": null,
+        "betweenness_gini": null,
+        "park_share": 0.9997652558243368,
+        "median_park_ha": 40.6442916089067,
+        "non_bridge_water_edges": 0,
+        "junctions_in_buffer": 0,
+        "junctions_in_water": 0,
+        "bridges": 0,
+        "bridge_budget": 3,
+        "bridge_sites_used": 0,
+        "bridges_off_site": 0,
+        "angle_stress": null,
+        "mileage_arterial": null,
+        "mileage_collector": null,
+        "mileage_local": null
+      }
+    },
+    "candidate_checks": {
+      "one_connected_network": true,
+      "zero_water_errors": true,
+      "within_bridge_budget": true,
+      "coverage_at_least_95_percent": false
+    }
+  },
+  "before_task26": {
+    "whole city": {
+      "band": "whole",
+      "land_km2": 9.506109540865799,
+      "nodes": 695,
+      "connected_components": 1,
+      "unserved_land_ha": 62.32411549046994,
+      "unreached_land_share": 0.15571917964011162,
+      "coverage_share": 0.9541322453807901,
+      "covered_km2": 7.497746976341766,
+      "grid_continuity_share": 0.4211801149924137,
+      "intersections_km2": 76.82307789493275,
+      "intersections_eligible_km2": 73.29937580895553,
+      "share_4way": 0.15683453237410072,
+      "share_3way": 0.6705035971223021,
+      "share_dead_end": 0.1712230215827338,
+      "mean_degree": 2.8172661870503597,
+      "segments": 1075,
+      "mean_segment_m": 104.0576400383843,
+      "median_segment_m": 88.91526024817102,
+      "circuity": 1.1052759908972682,
+      "blocks": 279,
+      "median_block_ha": 0.6858730373499999,
+      "median_block_short_m": 81.79949236164043,
+      "median_block_long_m": 110.00000000000003,
+      "median_block_aspect": 1.529636046815225,
+      "thin_block_share": 0.021505376344086023,
+      "street_spacing_m": 111.91733218853152,
+      "arterial_spacing_m": 939.9996154487378,
+      "entropy_nats": 3.3579779903024463,
+      "order_phi": 0.1950873541590722,
+      "grains": 2,
+      "grain_order_phi": 0.6199334207773761,
+      "dominant_grain_share": 0.12684543009062668,
+      "grain_coherence": 0.79292093757974,
+      "grain_coverage": 0.2104912961860394,
+      "grain_boundary_interior": 0.01921318362203618,
+      "grain_neighbor_delta_deg": 20.989787380897997,
+      "betweenness_gini": 0.8268400016869906,
+      "park_share": 0.17335433500230574,
+      "median_park_ha": 82.39626489579322,
+      "non_bridge_water_edges": 3,
+      "junctions_in_buffer": 6,
+      "junctions_in_water": 0,
+      "bridges": 3,
+      "bridge_budget": 3,
+      "bridge_sites_used": 3,
+      "bridges_off_site": 0,
+      "angle_stress": 0.24097194338650968,
+      "mileage_arterial": 0.06576130664154253,
+      "mileage_collector": 0.08069753863235757,
+      "mileage_local": 0.8535411547260999
+    },
+    "Dense core": {
+      "band": "dense",
+      "land_km2": 0.9760097032172007,
+      "nodes": 99,
+      "connected_components": 1,
+      "unserved_land_ha": 0.2041432925067791,
+      "unreached_land_share": 0.09770371201294997,
+      "coverage_share": 0.8294199967144409,
+      "covered_km2": 0.7627184469171367,
+      "grid_continuity_share": 0.5581568389080211,
+      "intersections_km2": 124.55448060025876,
+      "intersections_eligible_km2": 103.30797689023551,
+      "share_4way": 0.35353535353535354,
+      "share_3way": 0.5959595959595959,
+      "share_dead_end": 0.04040404040404041,
+      "mean_degree": 3.292929292929293,
+      "segments": 200,
+      "mean_segment_m": 76.44028437736239,
+      "median_segment_m": 78.58349999999999,
+      "circuity": 1.0554958526216605,
+      "blocks": 65,
+      "median_block_ha": 0.5085732385000005,
+      "median_block_short_m": 78.70299999999997,
+      "median_block_long_m": 109.99999999999997,
+      "median_block_aspect": 1.252790305680835,
+      "thin_block_share": 0.015384615384615385,
+      "street_spacing_m": 104.12262729277865,
+      "arterial_spacing_m": 267.48438314983963,
+      "entropy_nats": 2.736773104944001,
+      "order_phi": 0.6223326564061347,
+      "grains": 2,
+      "grain_order_phi": 0.825291854977844,
+      "dominant_grain_share": 0.2408526327275251,
+      "grain_coherence": 0.7403618061818096,
+      "grain_coverage": 0.4276343491087116,
+      "grain_boundary_interior": 0.0,
+      "grain_neighbor_delta_deg": null,
+      "betweenness_gini": 0.8020266973821502,
+      "park_share": 0.05781624211770072,
+      "median_park_ha": 5.642921331043092,
+      "non_bridge_water_edges": 0,
+      "junctions_in_buffer": 1,
+      "junctions_in_water": 0,
+      "bridges": 1,
+      "bridge_budget": 3,
+      "bridge_sites_used": 1,
+      "bridges_off_site": 0,
+      "angle_stress": 0.2776986724369073,
+      "mileage_arterial": 0.17035871644356249,
+      "mileage_collector": 0.24349324523042856,
+      "mileage_local": 0.5861480383260089
+    },
+    "Commercial strip": {
+      "band": "retail",
+      "land_km2": 0.6860155042530214,
+      "nodes": 31,
+      "connected_components": 1,
+      "unserved_land_ha": 14.320205987534353,
+      "unreached_land_share": 0.47441419368773324,
+      "coverage_share": 0.9127382864969753,
+      "covered_km2": 0.36019446854642545,
+      "grid_continuity_share": 0.17562499022977957,
+      "intersections_km2": 63.854395357088976,
+      "intersections_eligible_km2": 58.2823514035298,
+      "share_4way": 0.03225806451612903,
+      "share_3way": 0.7096774193548387,
+      "share_dead_end": 0.25806451612903225,
+      "mean_degree": 2.5161290322580645,
+      "segments": 39,
+      "mean_segment_m": 116.91360498226426,
+      "median_segment_m": 89.99999999999997,
+      "circuity": 1.0903414605006194,
+      "blocks": 7,
+      "median_block_ha": 0.45895837349999985,
+      "median_block_short_m": 65.137,
+      "median_block_long_m": 95.5857777077741,
+      "median_block_aspect": 1.4101298601407566,
+      "thin_block_share": 0.0,
+      "street_spacing_m": 132.0,
+      "arterial_spacing_m": 525.3186322703846,
+      "entropy_nats": 2.9847523141727503,
+      "order_phi": 0.4709374801658709,
+      "grains": 2,
+      "grain_order_phi": 0.7760653138101652,
+      "dominant_grain_share": 0.32719075812108717,
+      "grain_coherence": 0.7571922514182964,
+      "grain_coverage": 0.42372331623005044,
+      "grain_boundary_interior": 0.0,
+      "grain_neighbor_delta_deg": null,
+      "betweenness_gini": 0.7705131568316111,
+      "park_share": 0.42474971848451104,
+      "median_park_ha": 29.138489230748068,
+      "non_bridge_water_edges": 1,
+      "junctions_in_buffer": 2,
+      "junctions_in_water": 0,
+      "bridges": 0,
+      "bridge_budget": 3,
+      "bridge_sites_used": 0,
+      "bridges_off_site": 0,
+      "angle_stress": 0.12936099230900694,
+      "mileage_arterial": 0.06740633182774065,
+      "mileage_collector": 0.18610994716394555,
+      "mileage_local": 0.7464837210083138
+    },
+    "Pre-war residential": {
+      "band": "prewar",
+      "land_km2": 4.254086045416773,
+      "nodes": 364,
+      "connected_components": 1,
+      "unserved_land_ha": 18.50256852564039,
+      "unreached_land_share": 0.05346971119112684,
+      "coverage_share": 0.9599773357315141,
+      "covered_km2": 3.9062057234775023,
+      "grid_continuity_share": 0.4784290615286131,
+      "intersections_km2": 82.43293435998022,
+      "intersections_eligible_km2": 79.1337487034246,
+      "share_4way": 0.14285714285714285,
+      "share_3way": 0.7417582417582418,
+      "share_dead_end": 0.11538461538461539,
+      "mean_degree": 2.912087912087912,
+      "segments": 570,
+      "mean_segment_m": 98.14438731363707,
+      "median_segment_m": 88.46940707905219,
+      "circuity": 1.1231223253195837,
+      "blocks": 163,
+      "median_block_ha": 0.6360317280000001,
+      "median_block_short_m": 79.54185730921812,
+      "median_block_long_m": 117.30446738722272,
+      "median_block_aspect": 1.5631914862363647,
+      "thin_block_share": 0.024539877300613498,
+      "street_spacing_m": 116.25933937272302,
+      "arterial_spacing_m": null,
+      "entropy_nats": 3.1941440777562837,
+      "order_phi": 0.3232773847005589,
+      "grains": 6,
+      "grain_order_phi": 0.6794519352621274,
+      "dominant_grain_share": 0.16629513598379306,
+      "grain_coherence": 0.8297995060474909,
+      "grain_coverage": 0.47213124294190145,
+      "grain_boundary_interior": 0.024236390047239674,
+      "grain_neighbor_delta_deg": 16.83991975060369,
+      "betweenness_gini": 0.7991740966089635,
+      "park_share": 0.04349363959286748,
+      "median_park_ha": 18.502568525640392,
+      "non_bridge_water_edges": 1,
+      "junctions_in_buffer": 0,
+      "junctions_in_water": 0,
+      "bridges": 1,
+      "bridge_budget": 3,
+      "bridge_sites_used": 1,
+      "bridges_off_site": 0,
+      "angle_stress": null,
+      "mileage_arterial": 0.007294473452049211,
+      "mileage_collector": 0.08008344954301679,
+      "mileage_local": 0.912622077004934
+    },
+    "Post-war residential": {
+      "band": "postwar",
+      "land_km2": 2.7769215907816176,
+      "nodes": 201,
+      "connected_components": 1,
+      "unserved_land_ha": 29.0114271929851,
+      "unreached_land_share": 0.10447333943202311,
+      "coverage_share": 0.9974605455683048,
+      "covered_km2": 2.4684374723816207,
+      "grid_continuity_share": 0.3153393001078653,
+      "intersections_km2": 55.09558233564783,
+      "intersections_eligible_km2": 54.95566961491874,
+      "share_4way": 0.1044776119402985,
+      "share_3way": 0.572139303482587,
+      "share_dead_end": 0.32338308457711445,
+      "mean_degree": 2.45771144278607,
+      "segments": 266,
+      "mean_segment_m": 135.6089278297339,
+      "median_segment_m": 95.00035995034894,
+      "circuity": 1.1066521702952805,
+      "blocks": 44,
+      "median_block_ha": 1.2510603038499992,
+      "median_block_short_m": 104.74521083087234,
+      "median_block_long_m": 161.68839740200943,
+      "median_block_aspect": 1.372002020151518,
+      "thin_block_share": 0.022727272727272728,
+      "street_spacing_m": 94.54201027773925,
+      "arterial_spacing_m": 939.9998495412573,
+      "entropy_nats": 3.4295370820686895,
+      "order_phi": 0.13561012828483088,
+      "grains": 4,
+      "grain_order_phi": 0.6805768078914082,
+      "dominant_grain_share": 0.08049450143235976,
+      "grain_coherence": 0.8096637208445141,
+      "grain_coverage": 0.22010560724478764,
+      "grain_boundary_interior": 0.02237820203866068,
+      "grain_neighbor_delta_deg": 36.20596869197711,
+      "betweenness_gini": 0.7900578651243599,
+      "park_share": 0.10882542592005795,
+      "median_park_ha": 30.21996748634144,
+      "non_bridge_water_edges": 1,
+      "junctions_in_buffer": 3,
+      "junctions_in_water": 0,
+      "bridges": 1,
+      "bridge_budget": 3,
+      "bridge_sites_used": 1,
+      "bridges_off_site": 0,
+      "angle_stress": null,
+      "mileage_arterial": 0.11391559738947264,
+      "mileage_collector": 0.0,
+      "mileage_local": 0.8860844026105272
+    },
+    "Park": {
+      "band": "park",
+      "land_km2": 0.8130766971971679,
+      "nodes": 0,
+      "connected_components": 0,
+      "unserved_land_ha": 0.28577049180327874,
+      "unreached_land_share": 0.6664676207147886,
+      "coverage_share": 1.0,
+      "covered_km2": 0.000190865019034113,
+      "grid_continuity_share": 1.4266938592495135e-14,
+      "intersections_km2": 0.0,
+      "intersections_eligible_km2": 0.0,
+      "share_4way": null,
+      "share_3way": null,
+      "share_dead_end": null,
+      "mean_degree": null,
+      "segments": 0,
+      "mean_segment_m": null,
+      "median_segment_m": null,
+      "circuity": null,
+      "blocks": 0,
+      "median_block_ha": null,
+      "median_block_short_m": null,
+      "median_block_long_m": null,
+      "median_block_aspect": null,
+      "thin_block_share": null,
+      "street_spacing_m": null,
+      "arterial_spacing_m": null,
+      "entropy_nats": null,
+      "order_phi": null,
+      "grains": 0,
+      "grain_order_phi": null,
+      "dominant_grain_share": null,
+      "grain_coherence": null,
+      "grain_coverage": null,
+      "grain_boundary_interior": null,
+      "grain_neighbor_delta_deg": null,
+      "betweenness_gini": null,
+      "park_share": 0.9997652558243368,
+      "median_park_ha": 40.6442916089067,
+      "non_bridge_water_edges": 0,
+      "junctions_in_buffer": 0,
+      "junctions_in_water": 0,
+      "bridges": 0,
+      "bridge_budget": 3,
+      "bridge_sites_used": 0,
+      "bridges_off_site": 0,
+      "angle_stress": null,
+      "mileage_arterial": null,
+      "mileage_collector": null,
+      "mileage_local": null
+    }
+  },
+  "after_task26": {
+    "whole city": {
+      "band": "whole",
+      "land_km2": 9.506109540865799,
+      "nodes": 507,
+      "connected_components": 1,
+      "unserved_land_ha": 62.32411549046994,
+      "unreached_land_share": 0.1770732109699844,
+      "coverage_share": 0.8927438829599047,
+      "covered_km2": 7.015345914065464,
+      "grid_continuity_share": 0.36941196138625726,
+      "intersections_km2": 64.00254606116778,
+      "intersections_eligible_km2": 57.13788148996707,
+      "share_4way": 0.1794871794871795,
+      "share_3way": 0.7041420118343196,
+      "share_dead_end": 0.11439842209072978,
+      "mean_degree": 2.9546351084812623,
+      "segments": 946,
+      "mean_segment_m": 99.68034118205074,
+      "median_segment_m": 84.59422519921694,
+      "circuity": 1.1092174335167724,
+      "blocks": 236,
+      "median_block_ha": 0.710402872775,
+      "median_block_short_m": 84.41674253251324,
+      "median_block_long_m": 115.61141236594116,
+      "median_block_aspect": 1.5302012134287326,
+      "thin_block_share": 0.01694915254237288,
+      "street_spacing_m": 114.76455277243878,
+      "arterial_spacing_m": 939.9995137697509,
+      "entropy_nats": 3.3455523139349843,
+      "order_phi": 0.20519910336058045,
+      "grains": 4,
+      "grain_order_phi": 0.7104035064813791,
+      "dominant_grain_share": 0.09943321754688947,
+      "grain_coherence": 0.8175311285384697,
+      "grain_coverage": 0.24188323695408068,
+      "grain_boundary_interior": 0.02001170068646426,
+      "grain_neighbor_delta_deg": 21.9283333400467,
+      "betweenness_gini": 0.8110194935862425,
+      "park_share": 0.17335433500230574,
+      "median_park_ha": 82.39626489579322,
+      "non_bridge_water_edges": 2,
+      "junctions_in_buffer": 4,
+      "junctions_in_water": 0,
+      "bridges": 3,
+      "bridge_budget": 3,
+      "bridge_sites_used": 3,
+      "bridges_off_site": 0,
+      "angle_stress": 0.30748837949124863,
+      "mileage_arterial": 0.06925254374369821,
+      "mileage_collector": 0.09335956769400962,
+      "mileage_local": 0.8373878885622922
+    },
+    "Dense core": {
+      "band": "dense",
+      "land_km2": 0.9760097032172007,
+      "nodes": 82,
+      "connected_components": 1,
+      "unserved_land_ha": 0.2041432925067791,
+      "unreached_land_share": 0.16233496825233984,
+      "coverage_share": 0.7587175449621497,
+      "covered_km2": 0.6977018516971552,
+      "grid_continuity_share": 0.5117938335741515,
+      "intersections_km2": 117.52871201435906,
+      "intersections_eligible_km2": 89.17109584209803,
+      "share_4way": 0.3170731707317073,
+      "share_3way": 0.6707317073170732,
+      "share_dead_end": 0.0,
+      "mean_degree": 3.341463414634146,
+      "segments": 178,
+      "mean_segment_m": 71.85690209608615,
+      "median_segment_m": 73.88421558528725,
+      "circuity": 1.0537218033760662,
+      "blocks": 56,
+      "median_block_ha": 0.5965100108749999,
+      "median_block_short_m": 81.8855,
+      "median_block_long_m": 109.99999999999997,
+      "median_block_aspect": 1.2874458717309076,
+      "thin_block_share": 0.017857142857142856,
+      "street_spacing_m": 109.99999999999997,
+      "arterial_spacing_m": 267.48438314983963,
+      "entropy_nats": 2.7153327154050593,
+      "order_phi": 0.6342266920945197,
+      "grains": 3,
+      "grain_order_phi": 0.8344497105260689,
+      "dominant_grain_share": 0.24105000045069078,
+      "grain_coherence": 0.7508764987876154,
+      "grain_coverage": 0.5001699945277834,
+      "grain_boundary_interior": 0.0,
+      "grain_neighbor_delta_deg": null,
+      "betweenness_gini": 0.7788588029177591,
+      "park_share": 0.05781624211770072,
+      "median_park_ha": 5.642921331043092,
+      "non_bridge_water_edges": 0,
+      "junctions_in_buffer": 0,
+      "junctions_in_water": 0,
+      "bridges": 1,
+      "bridge_budget": 3,
+      "bridge_sites_used": 1,
+      "bridges_off_site": 0,
+      "angle_stress": 0.32665362112456925,
+      "mileage_arterial": 0.1996594809936061,
+      "mileage_collector": 0.2797364621374866,
+      "mileage_local": 0.5206040568689073
+    },
+    "Commercial strip": {
+      "band": "retail",
+      "land_km2": 0.6860155042530214,
+      "nodes": 12,
+      "connected_components": 1,
+      "unserved_land_ha": 14.320205987534353,
+      "unreached_land_share": 0.5922083229621615,
+      "coverage_share": 0.5535933546593546,
+      "covered_km2": 0.21846488431820574,
+      "grid_continuity_share": 0.07810354192775347,
+      "intersections_km2": 54.92873620147282,
+      "intersections_eligible_km2": 30.40818334097207,
+      "share_4way": 0.0,
+      "share_3way": 1.0,
+      "share_dead_end": 0.0,
+      "mean_degree": 3,
+      "segments": 30,
+      "mean_segment_m": 84.86770631972487,
+      "median_segment_m": 82.6871136127626,
+      "circuity": 1.0893553592954481,
+      "blocks": 4,
+      "median_block_ha": 0.7897105093749999,
+      "median_block_short_m": 85.09247078279347,
+      "median_block_long_m": 115.49538885388704,
+      "median_block_aspect": 1.2242241283057045,
+      "thin_block_share": 0.0,
+      "street_spacing_m": 130.85692225223994,
+      "arterial_spacing_m": 525.3186322703846,
+      "entropy_nats": 3.0327010676833424,
+      "order_phi": 0.43872699097172074,
+      "grains": 1,
+      "grain_order_phi": 0.8453913705163029,
+      "dominant_grain_share": 0.2188508121896489,
+      "grain_coherence": 0.6907010178919626,
+      "grain_coverage": 0.21885081218964894,
+      "grain_boundary_interior": 0.0,
+      "grain_neighbor_delta_deg": null,
+      "betweenness_gini": 0.6827908350432134,
+      "park_share": 0.42474971848451104,
+      "median_park_ha": 29.138489230748068,
+      "non_bridge_water_edges": 1,
+      "junctions_in_buffer": 1,
+      "junctions_in_water": 0,
+      "bridges": 0,
+      "bridge_budget": 3,
+      "bridge_sites_used": 0,
+      "bridges_off_site": 0,
+      "angle_stress": 0.21749567459089175,
+      "mileage_arterial": 0.12219892969493204,
+      "mileage_collector": 0.3373931755718977,
+      "mileage_local": 0.5404078947331702
+    },
+    "Pre-war residential": {
+      "band": "prewar",
+      "land_km2": 4.254086045416773,
+      "nodes": 258,
+      "connected_components": 1,
+      "unserved_land_ha": 18.50256852564039,
+      "unreached_land_share": 0.06137841022299984,
+      "coverage_share": 0.8961019122691958,
+      "covered_km2": 3.646292769878523,
+      "grid_continuity_share": 0.4541513200507449,
+      "intersections_km2": 70.75679773475659,
+      "intersections_eligible_km2": 63.40530175616008,
+      "share_4way": 0.20930232558139536,
+      "share_3way": 0.7906976744186046,
+      "share_dead_end": 0.0,
+      "mean_degree": 3.2093023255813953,
+      "segments": 508,
+      "mean_segment_m": 94.71320223439336,
+      "median_segment_m": 83.32972553939112,
+      "circuity": 1.1314481518292439,
+      "blocks": 152,
+      "median_block_ha": 0.6438208591500001,
+      "median_block_short_m": 81.90721350143642,
+      "median_block_long_m": 121.16134787927643,
+      "median_block_aspect": 1.5623730798291628,
+      "thin_block_share": 0.019736842105263157,
+      "street_spacing_m": 115.39694419725492,
+      "arterial_spacing_m": null,
+      "entropy_nats": 3.128747655634732,
+      "order_phi": 0.3713431701041079,
+      "grains": 6,
+      "grain_order_phi": 0.72541953097378,
+      "dominant_grain_share": 0.19417669712257818,
+      "grain_coherence": 0.8472271425803152,
+      "grain_coverage": 0.49651077384708614,
+      "grain_boundary_interior": 0.024570035717161178,
+      "grain_neighbor_delta_deg": 15.066407177924175,
+      "betweenness_gini": 0.7902780243290777,
+      "park_share": 0.04349363959286748,
+      "median_park_ha": 18.502568525640392,
+      "non_bridge_water_edges": 0,
+      "junctions_in_buffer": 0,
+      "junctions_in_water": 0,
+      "bridges": 1,
+      "bridge_budget": 3,
+      "bridge_sites_used": 1,
+      "bridges_off_site": 0,
+      "angle_stress": null,
+      "mileage_arterial": 0.00849975259328116,
+      "mileage_collector": 0.09016872376417175,
+      "mileage_local": 0.9013315236425472
+    },
+    "Post-war residential": {
+      "band": "postwar",
+      "land_km2": 2.7769215907816176,
+      "nodes": 155,
+      "connected_components": 1,
+      "unserved_land_ha": 29.0114271929851,
+      "unreached_land_share": 0.10466613214000417,
+      "coverage_share": 0.9911765812529505,
+      "covered_km2": 2.4528864081715653,
+      "grid_continuity_share": 0.22365359270231513,
+      "intersections_km2": 39.5452474590154,
+      "intersections_eligible_km2": 39.196323181228806,
+      "share_4way": 0.07096774193548387,
+      "share_3way": 0.5548387096774193,
+      "share_dead_end": 0.3741935483870968,
+      "mean_degree": 2.3225806451612905,
+      "segments": 230,
+      "mean_segment_m": 134.11624461066558,
+      "median_segment_m": 94.99992661593294,
+      "circuity": 1.105656039990468,
+      "blocks": 24,
+      "median_block_ha": 2.1509959622999997,
+      "median_block_short_m": 156.93527272910345,
+      "median_block_long_m": 181.74590230965208,
+      "median_block_aspect": 1.501413094177435,
+      "thin_block_share": 0.0,
+      "street_spacing_m": 118.71690615174552,
+      "arterial_spacing_m": 939.9997908371504,
+      "entropy_nats": 3.430628314722968,
+      "order_phi": 0.13468672708358354,
+      "grains": 4,
+      "grain_order_phi": 0.7071645443772269,
+      "dominant_grain_share": 0.05852616773754823,
+      "grain_coherence": 0.7603502768114856,
+      "grain_coverage": 0.19313015665883282,
+      "grain_boundary_interior": 0.029237285988825957,
+      "grain_neighbor_delta_deg": 35.65218566429174,
+      "betweenness_gini": 0.7615123483728613,
+      "park_share": 0.10882542592005795,
+      "median_park_ha": 30.21996748634144,
+      "non_bridge_water_edges": 1,
+      "junctions_in_buffer": 3,
+      "junctions_in_water": 0,
+      "bridges": 1,
+      "bridge_budget": 3,
+      "bridge_sites_used": 1,
+      "bridges_off_site": 0,
+      "angle_stress": null,
+      "mileage_arterial": 0.10640274640817567,
+      "mileage_collector": 0.0,
+      "mileage_local": 0.8935972535918244
+    },
+    "Park": {
+      "band": "park",
+      "land_km2": 0.8130766971971679,
+      "nodes": 0,
+      "connected_components": 0,
+      "unserved_land_ha": 0.28577049180327874,
+      "unreached_land_share": 0.6971225053173854,
+      "coverage_share": 0.0,
+      "covered_km2": 0.0,
+      "grid_continuity_share": 1.4266938592495135e-14,
+      "intersections_km2": null,
+      "intersections_eligible_km2": 0.0,
+      "share_4way": null,
+      "share_3way": null,
+      "share_dead_end": null,
+      "mean_degree": null,
+      "segments": 0,
+      "mean_segment_m": null,
+      "median_segment_m": null,
+      "circuity": null,
+      "blocks": 0,
+      "median_block_ha": null,
+      "median_block_short_m": null,
+      "median_block_long_m": null,
+      "median_block_aspect": null,
+      "thin_block_share": null,
+      "street_spacing_m": null,
+      "arterial_spacing_m": null,
+      "entropy_nats": null,
+      "order_phi": null,
+      "grains": 0,
+      "grain_order_phi": null,
+      "dominant_grain_share": null,
+      "grain_coherence": null,
+      "grain_coverage": null,
+      "grain_boundary_interior": null,
+      "grain_neighbor_delta_deg": null,
+      "betweenness_gini": null,
+      "park_share": 0.9997652558243368,
+      "median_park_ha": 40.6442916089067,
+      "non_bridge_water_edges": 0,
+      "junctions_in_buffer": 0,
+      "junctions_in_water": 0,
+      "bridges": 0,
+      "bridge_budget": 3,
+      "bridge_sites_used": 0,
+      "bridges_off_site": 0,
+      "angle_stress": null,
+      "mileage_arterial": null,
+      "mileage_collector": null,
+      "mileage_local": null
+    }
+  },
+  "previous_cleanup_metres": 18158.7896740076,
+  "previous_checks": {
+    "after": {
+      "parallel": 25,
+      "stubs": 0,
+      "shortMain": 1,
+      "closest": [
+        {
+          "x": -1694.0,
+          "z": 528.0,
+          "length": 155.56349186104046,
+          "separation": 15.556349186104045,
+          "streets": [
+            "LOCAL [-1870.000, 704.000]\u2013[-1628.000, 462.000]",
+            "LOCAL [-1760.000, 748.000]\u2013[-1628.000, 484.000]"
+          ]
+        },
+        {
+          "x": -588.5,
+          "z": 1226.5,
+          "length": 108.89444430272829,
+          "separation": 15.556349186104045,
+          "streets": [
+            "LOCAL [-748.000, 1386.000]\u2013[-550.000, 1188.000]",
+            "LOCAL [-770.000, 1694.000]\u2013[-528.000, 1188.000]"
+          ]
+        },
+        {
+          "x": -418.0,
+          "z": 1188.0,
+          "length": 62.22539674441617,
+          "separation": 15.556349186104045,
+          "streets": [
+            "LOCAL [-462.000, 1166.000]\u2013[-374.000, 1210.000]",
+            "LOCAL [-1078.000, 682.000]\u2013[-374.000, 1210.000]"
+          ]
+        },
+        {
+          "x": -396.59205097378145,
+          "z": 1277.7260683400489,
+          "length": 47.64956779362953,
+          "separation": 20.80927202570075,
+          "streets": [
+            "LOCAL [-404.322, 1300.262]\u2013[-374.000, 1210.000]",
+            "LOCAL [-384.639, 1307.014]\u2013[-352.000, 1232.000]"
+          ]
+        },
+        {
+          "x": -594.0,
+          "z": 1166.0,
+          "length": 88.00000000000003,
+          "separation": 22.0,
+          "streets": [
+            "LOCAL [-836.000, 1188.000]\u2013[-462.000, 1166.000]",
+            "LOCAL [-858.000, 1408.000]\u2013[-550.000, 1188.000]"
+          ]
+        }
+      ],
+      "shortestStubs": [],
+      "shortestMain": [
+        {
+          "x": 1141.822505710814,
+          "z": 991.8245059135568,
+          "length": 24.896773003750763,
+          "separation": 0.0,
+          "streets": [
+            "ARTERIAL [1132.868, 1000.472]\u2013[1150.777, 983.177]"
+          ]
+        }
+      ]
+    },
+    "before": {
+      "parallel": 86,
+      "stubs": 64,
+      "shortMain": 11,
+      "closest": [
+        {
+          "x": 961.6345754854434,
+          "z": 1716.3505000934556,
+          "length": 58.25969977247028,
+          "separation": 4.6004306478286034,
+          "streets": [
+            "LOCAL [934.161, 1726.033]\u2013[1107.197, 1665.050]",
+            "LOCAL [934.161, 1726.033]\u2013[986.011, 1697.880]"
+          ]
+        },
+        {
+          "x": -1886.5,
+          "z": 121.0,
+          "length": 157.8005069700348,
+          "separation": 4.777604511241788,
+          "streets": [
+            "LOCAL [-1862.000, 46.000]\u2013[-1832.600, 156.800]",
+            "LOCAL [-1862.000, 46.000]\u2013[-1852.638, 277.613]"
+          ]
+        },
+        {
+          "x": -550.9223348292933,
+          "z": -809.5221151914832,
+          "length": 79.5077236078661,
+          "separation": 9.747594317413832,
+          "streets": [
+            "COLLECTOR [-618.489, -804.360]\u2013[-510.595, -812.603]",
+            "LOCAL [-588.617, -781.053]\u2013[-510.595, -803.531]"
+          ]
+        },
+        {
+          "x": -1694.0,
+          "z": 528.0,
+          "length": 155.56349186104046,
+          "separation": 15.556349186104045,
+          "streets": [
+            "LOCAL [-1870.000, 704.000]\u2013[-1628.000, 462.000]",
+            "LOCAL [-1760.000, 748.000]\u2013[-1628.000, 484.000]"
+          ]
+        },
+        {
+          "x": -588.5,
+          "z": 1226.5,
+          "length": 108.89444430272829,
+          "separation": 15.556349186104045,
+          "streets": [
+            "LOCAL [-748.000, 1386.000]\u2013[-550.000, 1188.000]",
+            "LOCAL [-770.000, 1694.000]\u2013[-528.000, 1188.000]"
+          ]
+        }
+      ],
+      "shortestStubs": [
+        {
+          "x": 225.3865,
+          "z": 1347.2440000000001,
+          "length": 20.881800904136554,
+          "separation": 0.0,
+          "streets": [
+            "LOCAL [215.769, 1343.180]\u2013[235.004, 1351.308]"
+          ]
+        },
+        {
+          "x": 1381.9945,
+          "z": 406.46849999999995,
+          "length": 21.757304106897077,
+          "separation": 0.0,
+          "streets": [
+            "LOCAL [1381.270, 395.614]\u2013[1382.719, 417.323]"
+          ]
+        },
+        {
+          "x": 1467.6485,
+          "z": 594.6714999999999,
+          "length": 24.366565822864583,
+          "separation": 0.0,
+          "streets": [
+            "ARTERIAL [1455.602, 596.492]\u2013[1479.695, 592.851]"
+          ]
+        },
+        {
+          "x": 1626.4434040590065,
+          "z": 702.8383866051943,
+          "length": 34.476548009967416,
+          "separation": 0.0,
+          "streets": [
+            "LOCAL [1619.159, 687.266]\u2013[1640.933, 712.177]"
+          ]
+        },
+        {
+          "x": 1687.8674999999998,
+          "z": 436.029,
+          "length": 34.70975898792731,
+          "separation": 0.0,
+          "streets": [
+            "ARTERIAL [1685.274, 418.869]\u2013[1690.461, 453.189]"
+          ]
+        }
+      ],
+      "shortestMain": [
+        {
+          "x": 1727.874850286038,
+          "z": 700.7399469845142,
+          "length": 3.367775362580682,
+          "separation": 0.0,
+          "streets": [
+            "ARTERIAL [1727.623, 699.075]\u2013[1728.126, 702.405]"
+          ]
+        },
+        {
+          "x": 1547.5115,
+          "z": -292.099,
+          "length": 5.692418203189228,
+          "separation": 0.0,
+          "streets": [
+            "COLLECTOR [1547.477, -294.945]\u2013[1547.546, -289.253]"
+          ]
+        },
+        {
+          "x": 152.56400000000002,
+          "z": -743.4075,
+          "length": 7.225105466358268,
+          "separation": 0.0,
+          "streets": [
+            "COLLECTOR [149.405, -741.655]\u2013[155.723, -745.160]"
+          ]
+        },
+        {
+          "x": 43.4915,
+          "z": -816.0,
+          "length": 8.173000000000002,
+          "separation": 0.0,
+          "streets": [
+            "COLLECTOR [39.405, -816.000]\u2013[47.578, -816.000]"
+          ]
+        },
+        {
+          "x": -900.0191139396409,
+          "z": -1040.038235488334,
+          "length": 11.150300660474379,
+          "separation": 0.0,
+          "streets": [
+            "COLLECTOR [-903.912, -1036.088]\u2013[-902.512, -1045.025]"
+          ]
+        }
+      ]
+    }
+  },
+  "source": "wet preview",
+  "generation_finish": {
+    "prunedMetres": 14135.25302309619,
+    "disconnectedMetres": 347.51970242105017
+  },
+  "checks": {
+    "before": {
+      "parallel": 7,
+      "stubs": 10,
+      "shortMain": 29,
+      "closest": [
+        {
+          "x": -1887.7314411783796,
+          "z": -242.8362114695249,
+          "length": 76.62648426903863,
+          "separation": 0.0013303835974014363,
+          "streets": [
+            "LOCAL [-1851.007, -253.755]\u2013[-1924.456, -231.917]",
+            "LOCAL [-1924.456, -231.917]\u2013[-1851.008, -253.760]"
+          ]
+        },
+        {
+          "x": -323.79092233946653,
+          "z": -981.7445852894116,
+          "length": 72.71554763180194,
+          "separation": 1.6660781414729093,
+          "streets": [
+            "LOCAL [-375.963, -961.010]\u2013[-290.026, -995.229]",
+            "LOCAL [-290.026, -995.229]\u2013[-375.963, -961.010]"
+          ]
+        },
+        {
+          "x": 83.56489144858514,
+          "z": -571.6219085134173,
+          "length": 50.67341675398759,
+          "separation": 24.529265213332305,
+          "streets": [
+            "COLLECTOR [118.220, -632.705]\u2013[-8.502, -632.705]",
+            "COLLECTOR [204.197, -632.705]\u2013[-19.122, -623.186]"
+          ]
+        },
+        {
+          "x": -567.8040000000001,
+          "z": -808.2305,
+          "length": 105.8895790387326,
+          "separation": 29.42220990948342,
+          "streets": [
+            "COLLECTOR [-515.013, -812.263]\u2013[-620.595, -804.198]",
+            "COLLECTOR [-443.938, -763.997]\u2013[-620.595, -784.830]"
+          ]
+        },
+        {
+          "x": -1359.5225,
+          "z": 169.0445,
+          "length": 71.42383452321788,
+          "separation": 45.34034142604992,
+          "streets": [
+            "ARTERIAL [-1339.039, 139.791]\u2013[-1380.006, 198.298]",
+            "LOCAL [-1339.039, 139.791]\u2013[-1351.468, 256.540]"
+          ]
+        }
+      ],
+      "shortestStubs": [
+        {
+          "x": 1135.5,
+          "z": 997.9295,
+          "length": 27.30624699587973,
+          "separation": 0.0,
+          "streets": [
+            "ARTERIAL [1145.321, 988.445]\u2013[1125.679, 1007.414]"
+          ]
+        },
+        {
+          "x": 1713.0435360526942,
+          "z": 412.30762125835986,
+          "length": 34.63539002487923,
+          "separation": 0.0,
+          "streets": [
+            "LOCAL [1729.643, 407.372]\u2013[1696.444, 417.243]"
+          ]
+        },
+        {
+          "x": -191.002,
+          "z": -17.2425,
+          "length": 35.41169011781279,
+          "separation": 0.0,
+          "streets": [
+            "ARTERIAL [-180.595, -31.567]\u2013[-201.409, -2.918]"
+          ]
+        },
+        {
+          "x": 1732.615,
+          "z": 732.126,
+          "length": 59.99969526589281,
+          "separation": 0.0,
+          "streets": [
+            "ARTERIAL [1728.132, 702.463]\u2013[1737.098, 761.789]"
+          ]
+        },
+        {
+          "x": 75.774,
+          "z": 1131.743,
+          "length": 63.1693374985048,
+          "separation": 0.0,
+          "streets": [
+            "ARTERIAL [80.494, 1162.973]\u2013[71.054, 1100.513]"
+          ]
+        }
+      ],
+      "shortestMain": [
+        {
+          "x": -620.3955000000001,
+          "z": 53.8485,
+          "length": 0.39903132709099515,
+          "separation": 0.0,
+          "streets": [
+            "ARTERIAL [-620.196, 53.851]\u2013[-620.595, 53.846]"
+          ]
+        },
+        {
+          "x": -695.1265,
+          "z": -770.031,
+          "length": 0.6741757930985712,
+          "separation": 0.0,
+          "streets": [
+            "COLLECTOR [-695.443, -769.915]\u2013[-694.810, -770.147]"
+          ]
+        },
+        {
+          "x": -695.153,
+          "z": -770.1089999999999,
+          "length": 0.6978137287270448,
+          "separation": 0.0,
+          "streets": [
+            "COLLECTOR [-694.863, -770.303]\u2013[-695.443, -769.915]"
+          ]
+        },
+        {
+          "x": 39.8715,
+          "z": 53.051,
+          "length": 0.9334200554948451,
+          "separation": 0.0,
+          "streets": [
+            "COLLECTOR [39.405, 53.037]\u2013[40.338, 53.065]"
+          ]
+        },
+        {
+          "x": 148.674,
+          "z": -379.8845,
+          "length": 1.4810850752066715,
+          "separation": 0.0,
+          "streets": [
+            "COLLECTOR [147.943, -380.003]\u2013[149.405, -379.766]"
+          ]
+        }
+      ]
+    },
+    "after": {
+      "parallel": 7,
+      "stubs": 10,
+      "shortMain": 29,
+      "closest": [
+        {
+          "x": -1887.7314411783796,
+          "z": -242.8362114695249,
+          "length": 76.62648426903863,
+          "separation": 0.0013303835974014363,
+          "streets": [
+            "LOCAL [-1851.007, -253.755]\u2013[-1924.456, -231.917]",
+            "LOCAL [-1924.456, -231.917]\u2013[-1851.008, -253.760]"
+          ]
+        },
+        {
+          "x": -323.79092233946653,
+          "z": -981.7445852894116,
+          "length": 72.71554763180194,
+          "separation": 1.6660781414729093,
+          "streets": [
+            "LOCAL [-375.963, -961.010]\u2013[-290.026, -995.229]",
+            "LOCAL [-290.026, -995.229]\u2013[-375.963, -961.010]"
+          ]
+        },
+        {
+          "x": 83.56489144858514,
+          "z": -571.6219085134173,
+          "length": 50.67341675398759,
+          "separation": 24.529265213332305,
+          "streets": [
+            "COLLECTOR [118.220, -632.705]\u2013[-8.502, -632.705]",
+            "COLLECTOR [204.197, -632.705]\u2013[-19.122, -623.186]"
+          ]
+        },
+        {
+          "x": -567.8040000000001,
+          "z": -808.2305,
+          "length": 105.8895790387326,
+          "separation": 29.42220990948342,
+          "streets": [
+            "COLLECTOR [-515.013, -812.263]\u2013[-620.595, -804.198]",
+            "COLLECTOR [-443.938, -763.997]\u2013[-620.595, -784.830]"
+          ]
+        },
+        {
+          "x": -1359.5225,
+          "z": 169.0445,
+          "length": 71.42383452321788,
+          "separation": 45.34034142604992,
+          "streets": [
+            "ARTERIAL [-1339.039, 139.791]\u2013[-1380.006, 198.298]",
+            "LOCAL [-1339.039, 139.791]\u2013[-1351.468, 256.540]"
+          ]
+        }
+      ],
+      "shortestStubs": [
+        {
+          "x": 1135.5,
+          "z": 997.9295,
+          "length": 27.30624699587973,
+          "separation": 0.0,
+          "streets": [
+            "ARTERIAL [1145.321, 988.445]\u2013[1125.679, 1007.414]"
+          ]
+        },
+        {
+          "x": 1713.0435360526942,
+          "z": 412.30762125835986,
+          "length": 34.63539002487923,
+          "separation": 0.0,
+          "streets": [
+            "LOCAL [1729.643, 407.372]\u2013[1696.444, 417.243]"
+          ]
+        },
+        {
+          "x": -191.002,
+          "z": -17.2425,
+          "length": 35.41169011781279,
+          "separation": 0.0,
+          "streets": [
+            "ARTERIAL [-180.595, -31.567]\u2013[-201.409, -2.918]"
+          ]
+        },
+        {
+          "x": 1732.615,
+          "z": 732.126,
+          "length": 59.99969526589281,
+          "separation": 0.0,
+          "streets": [
+            "ARTERIAL [1728.132, 702.463]\u2013[1737.098, 761.789]"
+          ]
+        },
+        {
+          "x": 75.774,
+          "z": 1131.743,
+          "length": 63.1693374985048,
+          "separation": 0.0,
+          "streets": [
+            "ARTERIAL [80.494, 1162.973]\u2013[71.054, 1100.513]"
+          ]
+        }
+      ],
+      "shortestMain": [
+        {
+          "x": -620.3955000000001,
+          "z": 53.8485,
+          "length": 0.39903132709099515,
+          "separation": 0.0,
+          "streets": [
+            "ARTERIAL [-620.196, 53.851]\u2013[-620.595, 53.846]"
+          ]
+        },
+        {
+          "x": -695.1265,
+          "z": -770.031,
+          "length": 0.6741757930985712,
+          "separation": 0.0,
+          "streets": [
+            "COLLECTOR [-695.443, -769.915]\u2013[-694.810, -770.147]"
+          ]
+        },
+        {
+          "x": -695.153,
+          "z": -770.1089999999999,
+          "length": 0.6978137287270448,
+          "separation": 0.0,
+          "streets": [
+            "COLLECTOR [-694.863, -770.303]\u2013[-695.443, -769.915]"
+          ]
+        },
+        {
+          "x": 39.8715,
+          "z": 53.051,
+          "length": 0.9334200554948451,
+          "separation": 0.0,
+          "streets": [
+            "COLLECTOR [39.405, 53.037]\u2013[40.338, 53.065]"
+          ]
+        },
+        {
+          "x": 148.674,
+          "z": -379.8845,
+          "length": 1.4810850752066715,
+          "separation": 0.0,
+          "streets": [
+            "COLLECTOR [147.943, -380.003]\u2013[149.405, -379.766]"
+          ]
+        }
+      ]
+    }
+  },
+  "planned_pavement_violations": 0,
+  "natural_hectares": 84.20129297366708,
+  "natural_share": 0.06700568041230019,
+  "park_share": 0.06413287097553613,
+  "unchanged_surfaces": {
+    "columns_checked": 12566345,
+    "water_differences": 0,
+    "base_height_differences": 0,
+    "unpaved_surface_differences": 0
+  },
+  "changed_postwar_enclosures": [
+    {
+      "number": 1,
+      "matched": true,
+      "x": 1636.201176600718,
+      "z": 434.794,
+      "area_m2": 38665.875180000025
+    },
+    {
+      "number": 2,
+      "matched": false,
+      "x": 1864.4089875939262,
+      "z": 456.2845,
+      "area_m2": 1268.569357000003
+    },
+    {
+      "number": 3,
+      "matched": false,
+      "x": 1511.484027489761,
+      "z": 481.0955,
+      "area_m2": 4968.401489000002
+    },
+    {
+      "number": 4,
+      "matched": true,
+      "x": 1756.2367420425594,
+      "z": 619.6595,
+      "area_m2": 15120.817661499985
+    },
+    {
+      "number": 5,
+      "matched": false,
+      "x": 1628.139632456451,
+      "z": 625.712,
+      "area_m2": 17032.454116
+    },
+    {
+      "number": 6,
+      "matched": false,
+      "x": 1821.6903478862303,
+      "z": 666.6785,
+      "area_m2": 5891.273416000011
+    },
+    {
+      "number": 7,
+      "matched": false,
+      "x": 1593.085812756473,
+      "z": 675.8715,
+      "area_m2": 7495.5283669999935
+    },
+    {
+      "number": 8,
+      "matched": false,
+      "x": 648.0786457290287,
+      "z": 1118.755,
+      "area_m2": 13371.100969500012
+    },
+    {
+      "number": 9,
+      "matched": false,
+      "x": 576.9047833042769,
+      "z": 1187.712,
+      "area_m2": 7083.196972999994
+    },
+    {
+      "number": 10,
+      "matched": false,
+      "x": 281.5011764280026,
+      "z": 1200.5,
+      "area_m2": 5306.026250000001
+    },
+    {
+      "number": 11,
+      "matched": false,
+      "x": 207.0065029332947,
+      "z": 1249.5,
+      "area_m2": 7623.981497999996
+    },
+    {
+      "number": 12,
+      "matched": false,
+      "x": 704.9473775396802,
+      "z": 1317.52,
+      "area_m2": 52148.518397999986
+    },
+    {
+      "number": 13,
+      "matched": false,
+      "x": 202.24810661540076,
+      "z": 1314.786,
+      "area_m2": 3431.502988
+    },
+    {
+      "number": 14,
+      "matched": false,
+      "x": 12.092153746846833,
+      "z": 1366.1109999999999,
+      "area_m2": 5710.998535500003
+    },
+    {
+      "number": 15,
+      "matched": false,
+      "x": 890.8125647699377,
+      "z": 1380.076,
+      "area_m2": 17615.130365499994
+    },
+    {
+      "number": 16,
+      "matched": true,
+      "x": -264.75376549913585,
+      "z": 1402.0255,
+      "area_m2": 134055.604285
+    },
+    {
+      "number": 17,
+      "matched": true,
+      "x": 551.3785337694304,
+      "z": 1434.1950000000002,
+      "area_m2": 9265.488484
+    },
+    {
+      "number": 18,
+      "matched": true,
+      "x": 421.4876799758723,
+      "z": 1434.1335,
+      "area_m2": 9748.941014999997
+    },
+    {
+      "number": 19,
+      "matched": true,
+      "x": 200.6428522492235,
+      "z": 1479.834,
+      "area_m2": 44660.83839449999
+    },
+    {
+      "number": 20,
+      "matched": false,
+      "x": 702.1919873639496,
+      "z": 1496.8305,
+      "area_m2": 78689.36103749998
+    },
+    {
+      "number": 21,
+      "matched": false,
+      "x": 1125.1232793244794,
+      "z": 1533.297,
+      "area_m2": 7617.076998500005
+    },
+    {
+      "number": 22,
+      "matched": false,
+      "x": 1061.7110536428572,
+      "z": 1598.2955000000002,
+      "area_m2": 19984.276230499978
+    },
+    {
+      "number": 23,
+      "matched": true,
+      "x": -164.2764322248628,
+      "z": 1554.3975,
+      "area_m2": 151708.062735
+    },
+    {
+      "number": 24,
+      "matched": false,
+      "x": 966.1411770407692,
+      "z": 1651.166,
+      "area_m2": 14592.133566000011
+    },
+    {
+      "number": 25,
+      "matched": false,
+      "x": 53.145816030328135,
+      "z": 1677.5115,
+      "area_m2": 15664.123812999998
+    },
+    {
+      "number": 26,
+      "matched": true,
+      "x": -515.5210184126519,
+      "z": 1676.728,
+      "area_m2": 13029.389000999987
+    },
+    {
+      "number": 27,
+      "matched": true,
+      "x": 389.6563606881699,
+      "z": 1708.223,
+      "area_m2": 9623.929334499997
+    },
+    {
+      "number": 28,
+      "matched": true,
+      "x": -37.29333969129506,
+      "z": 1830.6115,
+      "area_m2": 49113.410748500006
+    },
+    {
+      "number": 29,
+      "matched": true,
+      "x": -289.89608491965896,
+      "z": 1867.216,
+      "area_m2": 58926.7831755
+    }
+  ],
+  "crossings": [
+    {
+      "number": 1,
+      "x": -1280.303369222208,
+      "z": 55.90791371466304,
+      "deck_span_metres": 107.65303404805955,
+      "new": false
+    },
+    {
+      "number": 2,
+      "x": -103.43757422712596,
+      "z": -137.76430256137195,
+      "deck_span_metres": 93.35872808518859,
+      "new": false
+    },
+    {
+      "number": 3,
+      "x": 1344.0000000000027,
+      "z": 796.5834219527659,
+      "deck_span_metres": 367.0027246205865,
+      "new": false
+    }
+  ],
+  "minimum_crossing_spacing_metres": 1192.6952782612489
+}

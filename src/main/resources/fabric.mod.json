@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "moderncities",
+  "version": "${version}",
+  "name": "Modern Cities",
+  "description": "A Fabric mod for believable modern US cities.",
+  "license": "CC0-1.0",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["dev.moderncities.preview.CityPreview"],
+    "client": ["dev.moderncities.verify.CityScreenshots"]
+  },
+  "mixins": ["moderncities.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "fabric-lifecycle-events-v1": "*",
+    "minecraft": "~26.2",
+    "java": ">=25"
+  }
+}

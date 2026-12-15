@@ -1,0 +1,408 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${loader_version}"
+    implementation 'net.fabricmc.fabric-api:fabric-lifecycle-events-v1:4.1.4+29b6eb019e'
+}
+
+def previewName = providers.gradleProperty('previewRun').orElse('preview')
+def previewRadii = providers.gradleProperty('previewRadii')
+def previewSeed = providers.gradleProperty('previewSeed')
+def previewLand = providers.gradleProperty('previewMinLand')
+def previewDir = previewName.map { name ->
+    if (!(name ==~ /[A-Za-z0-9][A-Za-z0-9_-]{0,63}/)) {
+        throw new GradleException('previewRun must be 1–64 letters, digits, hyphens or underscores and start with a letter or digit')
+    }
+    "evidence/city-preview/${name}"
+}
+
+loom {
+    runs {
+        cityPreview {
+            server()
+            runDir previewDir.get()
+            vmArg '-Djava.awt.headless=true'
+            vmArg "-Dmoderncities.preview.radii=${previewRadii.getOrElse('')}"
+            if (previewLand.isPresent()) {
+                vmArg "-Dmoderncities.preview.minLand=${previewLand.get()}"
+            }
+        }
+    }
+}
+
+def prepareCityPreview = tasks.register('prepareCityPreview') {
+    doLast {
+        if (!previewSeed.isPresent() || !previewRadii.isPresent()) {
+            throw new GradleException('Supply -PpreviewSeed=<signed long> and -PpreviewRadii=<radius[,radius]>')
+        }
+        long seed = Long.parseLong(previewSeed.get())
+        def directory = file(previewDir.get()).toPath()
+        java.nio.file.Files.createDirectories(directory.parent)
+        try {
+            java.nio.file.Files.createDirectory(directory)
+        } catch (java.nio.file.FileAlreadyExistsException ignored) {
+            throw new GradleException("Preview directory already exists. Choose a new -PpreviewRun name. ${directory}")
+        }
+        directory.resolve('eula.txt').toFile().text = 'eula=true\n'
+        directory.resolve('server.properties').toFile().text = """level-seed=${seed}
+server-ip=127.0.0.1
+server-port=0
+view-distance=3
+simulation-distance=3
+max-tick-time=-1
+"""
+    }
+}
+
+tasks.named('runCityPreview') {
+    dependsOn prepareCityPreview
+    doLast {
+        def directory = file(previewDir.get())
+        if (!new File(directory, 'complete').isFile()) {
+            throw new GradleException("Preview did not finish. See preview-report.txt and logs/latest.log in ${directory}")
+        }
+    }
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') {
+        expand version: project.version
+    }
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 25
+}
+
+tasks.named('jar').configure {
+    from('LICENSE') {
+        rename 'LICENSE', 'LICENSE_modern-cities'
+    }
+}
+
+def cityRun = providers.gradleProperty('cityRun').orElse('world')
+def citySeed = providers.gradleProperty('citySeed')
+def cityRadius = providers.gradleProperty('cityRadius').orElse('192')
+def cityVanillaLayout = providers.gradleProperty('cityVanillaLayout')
+def cityChunkOrder = providers.gradleProperty('cityChunkOrder')
+def cityDir = cityRun.map { name ->
+    if (!(name ==~ /[A-Za-z0-9][A-Za-z0-9_-]{0,63}/)) {
+        throw new GradleException('cityRun must be 1–64 letters, digits, hyphens or underscores and start with a letter or digit')
+    }
+    "evidence/city-world/${name}"
+}
+
+loom.runs {
+    cityWorld {
+        server()
+        runDir cityDir.get()
+        vmArg '-Djava.awt.headless=true'
+        vmArg '-Dmoderncities.verify.world=true'
+        vmArg "-Dmoderncities.verify.chunkBatch=${providers.gradleProperty('cityChunkBatch').orElse('1').get()}"
+        vmArg "-Dmoderncities.verify.reverse=${providers.gradleProperty('cityReverse').orElse('false').get()}"
+        if (cityChunkOrder.isPresent()) {
+            vmArg "-Dmoderncities.verify.order=${cityChunkOrder.get()}"
+        }
+        vmArg "-Dmoderncities.verify.sampleRim=${providers.gradleProperty('citySampleRim').orElse('false').get()}"
+        vmArg "-Dmoderncities.radius=${cityRadius.get()}"
+        if (providers.gradleProperty('cityVerifyDesign').isPresent()) {
+            vmArg "-Dmoderncities.verify.designedLayout=${file(providers.gradleProperty('cityVerifyDesign').get())}"
+            vmArg "-Dmoderncities.verify.compareSelection=${providers.gradleProperty('cityCompareSelection').getOrElse('false')}"
+        }
+        if (providers.gradleProperty('citySettleTicks').isPresent()) {
+            vmArg "-Dmoderncities.verify.settleTicks=${providers.gradleProperty('citySettleTicks').get()}"
+        }
+        if (providers.gradleProperty('cityAuditWindow').isPresent()) {
+            vmArg "-Dmoderncities.verify.window=${providers.gradleProperty('cityAuditWindow').get()}"
+        }
+        if (cityVanillaLayout.isPresent()) {
+            vmArg "-Dmoderncities.verify.vanillaLayout=${file(cityVanillaLayout.get())}"
+        }
+    }
+}
+
+def prepareCityWorld = tasks.register('prepareCityWorld') {
+    doLast {
+        long seed = Long.parseLong(citySeed.get())
+        def directory = file(cityDir.get()).toPath()
+        java.nio.file.Files.createDirectories(directory.parent)
+        java.nio.file.Files.createDirectory(directory)
+        directory.resolve('eula.txt').toFile().text = 'eula=true\n'
+        directory.resolve('server.properties').toFile().text = """level-seed=${seed}
+server-ip=127.0.0.1
+server-port=0
+view-distance=3
+simulation-distance=3
+max-tick-time=-1
+pause-when-empty-seconds=0
+"""
+    }
+}
+
+tasks.named('runCityWorld') {
+    dependsOn prepareCityWorld
+    doLast {
+        def directory = file(cityDir.get())
+        if (!new File(directory, 'world-report.txt').isFile()) {
+            throw new GradleException("World verification did not finish. See logs/latest.log in ${directory}")
+        }
+    }
+}
+
+def screenshotRun = providers.gradleProperty('screenshotRun').orElse('views')
+def screenshotSource = providers.gradleProperty('screenshotWorld')
+def screenshotCameras = providers.gradleProperty('screenshotCameras')
+def screenshotDir = screenshotRun.map { name ->
+    if (!(name ==~ /[A-Za-z0-9][A-Za-z0-9_-]{0,63}/)) {
+        throw new GradleException('screenshotRun must be 1–64 letters, digits, hyphens or underscores and start with a letter or digit')
+    }
+    "evidence/city-screenshots/${name}"
+}
+
+loom.runs {
+    cityScreenshots {
+        client()
+        runDir screenshotDir.get()
+        vmArg '-Dmoderncities.verify.cameras=cameras.txt'
+        vmArg '-Dmoderncities.verify.allowDesignedReplay=true'
+        programArg '--quickPlaySingleplayer'
+        programArg 'city'
+        programArg '--width'
+        programArg '1200'
+        programArg '--height'
+        programArg '750'
+    }
+}
+
+def prepareCityScreenshots = tasks.register('prepareCityScreenshots') {
+    doLast {
+        File source = file(screenshotSource.get())
+        if (!new File(source, 'modern-cities-layout.dat').isFile()) {
+            throw new GradleException('Point screenshotWorld at a generated city world')
+        }
+        def directory = file(screenshotDir.get()).toPath()
+        java.nio.file.Files.createDirectories(directory.parent)
+        java.nio.file.Files.createDirectory(directory)
+        copy {
+            from source
+            exclude 'session.lock'
+            into directory.resolve('saves/city')
+        }
+        java.nio.file.Files.copy(file(screenshotCameras.get()).toPath(), directory.resolve('cameras.txt'))
+        directory.resolve('options.txt').toFile().text = """onboardAccessibility:false
+pauseOnLostFocus:false
+renderDistance:12
+simulationDistance:5
+renderClouds:"false"
+"""
+    }
+}
+
+tasks.named('runCityScreenshots') {
+    dependsOn prepareCityScreenshots
+    doLast {
+        if (!new File(file(screenshotDir.get()), 'screenshots').isDirectory()) {
+            throw new GradleException('No Minecraft screenshots were captured')
+        }
+    }
+}
+
+def playBenchmark = providers.gradleProperty('cityRun').isPresent()
+def savedCity = playBenchmark
+        ? "${cityDir.get()}/world" : 'evidence/city-world/task25-4396-2000-forward-full/world'
+def cityPlayDir = "evidence/city-play/${playBenchmark ? cityRun.get() : '4396-2000'}"
+loom.runs {
+    cityPlay {
+        client()
+        runDir cityPlayDir
+        vmArg '-Dmoderncities.verify.allowDesignedReplay=true'
+        programArg '--quickPlaySingleplayer'
+        programArg 'city'
+    }
+}
+
+def prepareCityPlay = tasks.register('prepareCityPlay') {
+    doLast {
+        File source = file(savedCity)
+        File save = file("${cityPlayDir}/saves/city")
+        if (new File(save, 'level.dat').isFile() && new File(save, 'modern-cities-layout.dat').isFile()) {
+            return
+        }
+        if (!new File(source, 'level.dat').isFile() || !new File(source, 'modern-cities-layout.dat').isFile()) {
+            throw new GradleException("Missing the benchmark save at ${source}")
+        }
+        if (save.exists()) {
+            throw new GradleException("Incomplete play copy at ${save}. Move it aside before retrying.")
+        }
+        def saves = java.nio.file.Files.createDirectories(save.toPath().parent)
+        def staging = java.nio.file.Files.createTempDirectory(saves, '.copy-city-')
+        try {
+            copy {
+                from source
+                exclude 'session.lock'
+                into staging
+            }
+            java.nio.file.Files.move(staging, save.toPath())
+        } finally {
+            delete staging.toFile()
+        }
+    }
+}
+
+tasks.named('runCityPlay') {
+    dependsOn prepareCityPlay
+}
+
+sourceSets {
+    bakeoff {
+        java.srcDir 'tools/bakeoff/java'
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    }
+}
+
+repositories {
+    mavenCentral {
+        content { includeGroup 'org.locationtech.jts' }
+    }
+}
+
+dependencies {
+    implementation 'org.locationtech.jts:jts-core:1.20.0'
+    include 'org.locationtech.jts:jts-core:1.20.0'
+}
+
+tasks.register('exportBakeoffCandidate', JavaExec) {
+    classpath = sourceSets.bakeoff.runtimeClasspath
+    mainClass = 'dev.moderncities.bakeoff.SketchMain'
+    maxHeapSize = '2g'
+    systemProperty 'moderncities.preview.streetCleanup', providers.gradleProperty('streetCleanup').getOrElse('false')
+    args providers.gradleProperty('bakeoffCandidate').getOrElse(''),
+        file(providers.gradleProperty('bakeoffSite').getOrElse('evidence/task11/baseline/site.json')),
+        file(providers.gradleProperty('bakeoffOutput').getOrElse('evidence/task11/graph.json'))
+}
+
+tasks.register('exportBakeoffBaseline', JavaExec) {
+    classpath = sourceSets.bakeoff.runtimeClasspath
+    mainClass = 'dev.moderncities.plan.BakeoffBaseline'
+    maxHeapSize = '5g'
+    jvmArgs '-XX:ActiveProcessorCount=8'
+    workingDir file('evidence/task9')
+    args file(providers.gradleProperty('bakeoffOutput').getOrElse('evidence/task9/raw.json'))
+    doFirst { workingDir.mkdirs() }
+}
+
+tasks.register('exportBakeoffProductionSite', JavaExec) {
+    classpath = sourceSets.bakeoff.runtimeClasspath
+    mainClass = 'dev.moderncities.plan.BakeoffBaseline'
+    maxHeapSize = '5g'
+    jvmArgs '-XX:ActiveProcessorCount=8'
+    workingDir file('evidence/task13')
+    doFirst {
+        workingDir.mkdirs()
+        args file(providers.gradleProperty('bakeoffOutput').getOrElse('evidence/task13/raw.json')),
+            providers.gradleProperty('bakeoffSeed').get()
+        if (providers.gradleProperty('bakeoffFixedSurvey').isPresent()) {
+            args providers.gradleProperty('bakeoffFixedSurvey').get().split(',')
+        }
+    }
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('compileBakeoffJava')
+}
+
+tasks.register('exportReliefSurvey', JavaExec) {
+    classpath = sourceSets.bakeoff.runtimeClasspath
+    mainClass = 'dev.moderncities.plan.ReliefSurvey'
+    jvmArgs '-XX:ActiveProcessorCount=8'
+    workingDir file('evidence/task19/work')
+    doFirst {
+        workingDir.mkdirs()
+        args(['reliefSite', 'reliefRaw', 'reliefOutput'].collect { file(providers.gradleProperty(it).get()) })
+    }
+}
+
+tasks.register('exportDesignedRelief', JavaExec) {
+    classpath = sourceSets.bakeoff.runtimeClasspath
+    mainClass = 'dev.moderncities.bakeoff.DesignedRelief'
+    maxHeapSize = '2g'
+    workingDir file('evidence/task20/work')
+    doFirst {
+        workingDir.mkdirs()
+        systemProperty 'moderncities.preview.exportWorld', providers.gradleProperty('reliefExportWorld').getOrElse('false')
+        systemProperty 'moderncities.preview.streetCleanup', providers.gradleProperty('streetCleanup').getOrElse('false')
+        systemProperty 'moderncities.preview.streetRepair', providers.gradleProperty('streetRepair').getOrElse('false')
+        args file(providers.gradleProperty('reliefSite').get()),
+            file(providers.gradleProperty('reliefSurvey').get()),
+            file(providers.gradleProperty('reliefRim').get()),
+            file(providers.gradleProperty('reliefOutput').get())
+        if (providers.gradleProperty('reliefWaterworks').isPresent()) {
+            args file(providers.gradleProperty('reliefWaterworks').get())
+            if (providers.gradleProperty('reliefShoreRaw').isPresent()) {
+                args 'python3', file('tools/bakeoff/shore_access.py'),
+                    file(providers.gradleProperty('reliefSite').get()),
+                    file(providers.gradleProperty('reliefShoreRaw').get()),
+                    file(providers.gradleProperty('reliefShoreGraph').get()),
+                    file(providers.gradleProperty('reliefRim').get()),
+                    file(providers.gradleProperty('reliefShorePrevious').get()),
+                    file(providers.gradleProperty('reliefWaterworks').get()), '--plan-only'
+            }
+        }
+    }
+}
+
+tasks.register('exportReliefRim', JavaExec) {
+    classpath = sourceSets.bakeoff.runtimeClasspath
+    mainClass = 'dev.moderncities.plan.ReliefRimSurvey'
+    maxHeapSize = '2g'
+    jvmArgs '-XX:ActiveProcessorCount=8'
+    workingDir file('evidence/task20/work')
+    doFirst {
+        workingDir.mkdirs()
+        args file(providers.gradleProperty('reliefSite').get()),
+            file(providers.gradleProperty('reliefOutput').get())
+    }
+}
+
+tasks.register('surveyDesignedSite', JavaExec) {
+    classpath = sourceSets.bakeoff.runtimeClasspath
+    mainClass = 'dev.moderncities.plan.DesignedSiteSurvey'
+    workingDir file('evidence/task23/work')
+    doFirst { workingDir.mkdirs() }
+    maxHeapSize = '3g'
+    jvmArgs '-XX:ActiveProcessorCount=8'
+    args providers.gradleProperty('surveySeed').getOrElse('4396'),
+        providers.gradleProperty('surveyRadius').getOrElse('2000'),
+        providers.gradleProperty('surveyMode').getOrElse('select')
+    ['surveySite', 'surveyRaw', 'surveyOutput'].each { property ->
+        if (providers.gradleProperty(property).isPresent()) {
+            args file(providers.gradleProperty(property).get()).absolutePath
+        }
+    }
+}
+
+tasks.register('exportFramedHistory', JavaExec) {
+    classpath = sourceSets.bakeoff.runtimeClasspath
+    mainClass = 'dev.moderncities.bakeoff.FramePreview'
+    def previewWork = file('evidence/task27/work')
+    workingDir previewWork
+    doFirst { previewWork.mkdirs() }
+    maxHeapSize = '3g'
+    jvmArgs '-XX:ActiveProcessorCount=8'
+    args file(providers.gradleProperty('frameSite').getOrElse('evidence/task27/work/seeded-1000.json')),
+        file(providers.gradleProperty('frameOutput').getOrElse('evidence/task27/work/4396-1000')),
+        providers.gradleProperty('frameRadius').getOrElse('1000')
+    ['frameWaterworks', 'frameSurvey'].each { property ->
+        args providers.gradleProperty(property).map { file(it).absolutePath }.getOrElse('')
+    }
+}
