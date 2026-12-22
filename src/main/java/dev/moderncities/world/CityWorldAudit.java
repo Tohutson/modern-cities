@@ -334,23 +334,11 @@ public final class CityWorldAudit {
         var pos = new BlockPos.MutableBlockPos();
         var other = new BlockPos.MutableBlockPos();
         var spawn = level.getRespawnData().pos();
-        BlockPos slope = null;
-        BlockPos bridge = null;
-        BlockPos waterfront = null;
-        BlockPos blend = null;
-        int columns = 0;
-        int paved = 0;
-        int wet = 0;
-        int blendPairs = 0;
-        int maxBlendRise = 0;
-        int minStreet = Integer.MAX_VALUE;
-        int maxStreet = Integer.MIN_VALUE;
+        BlockPos slope = null, bridge = null, waterfront = null, blend = null;
+        int columns = 0, paved = 0, wet = 0, blendPairs = 0, maxBlendRise = 0;
+        int minStreet = Integer.MAX_VALUE, maxStreet = Integer.MIN_VALUE;
         double maxBridgeClearance = 0;
-        int maxAirBelowDeck = 0;
-        int maxBankRise = 0;
-        int marked = 0;
-        int rails = 0;
-        int planted = 0;
+        int maxAirBelowDeck = 0, maxBankRise = 0, marked = 0, rails = 0, planted = 0;
         int reach = layout.extent() + 8;
         for (int cz = Math.floorDiv(layout.z() - reach, 16); cz <= Math.floorDiv(layout.z() + reach, 16); cz++) {
             for (int cx = Math.floorDiv(layout.x() - reach, 16); cx <= Math.floorDiv(layout.x() + reach, 16); cx++) {
@@ -358,45 +346,30 @@ public final class CityWorldAudit {
                 if (vanillaLayout == null) {
                     boolean clear = chunk.getAllStarts().values().stream()
                             .noneMatch(start -> start.isValid() && CityWorld.excludes(level, layout, start));
-                    check("no vanilla structure starts in city", clear,
-                            new BlockPos(cx * 16, 0, cz * 16));
+                    check("no vanilla structure starts in city", clear, new BlockPos(cx * 16, 0, cz * 16));
                 }
                 for (int z = cz * 16; z < cz * 16 + 16; z++) {
                     for (int x = cx * 16; x < cx * 16 + 16; x++) {
-                        if (layout.distance(x, z) > reach) {
-                            continue;
-                        }
-                        boolean city = layout.inside(x, z);
-                        boolean changed = layout.touches(x, z);
-                        if (changed && vanillaLayout != null) {
-                            continue;
-                        }
-                        int water = layout.water(x, z);
-                        int paving = changed ? layout.paving(x, z) : 0;
-                        int ground = city ? layout.ground(x, z) : 0;
+                        if (layout.distance(x, z) > reach) continue;
+                        boolean city = layout.inside(x, z), changed = layout.touches(x, z);
+                        if (changed && vanillaLayout != null) continue;
+                        int water = layout.water(x, z), paving = changed ? layout.paving(x, z) : 0, ground = city ? layout.ground(x, z) : 0;
                         if (changed && water != CityLayout.DRY && layout.builtWater(x, z) && !city) {
                             pos.set(x, water, z);
-                            check("settled engineered outlet", level.getFluidState(pos).isSource()
-                                    && level.getFluidState(pos).is(FluidTags.WATER), pos);
+                            check("settled engineered outlet", level.getFluidState(pos).isSource() && level.getFluidState(pos).is(FluidTags.WATER), pos);
                         }
                         for (int y = level.getMinY(); y <= level.getMaxY(); y++) {
                             var state = chunk.getBlockState(pos.set(x, y, z));
-                            stateId.putInt(0, Block.getId(state));
-                            (city ? cityBlocks : changed ? blendBlocks : exterior).update(stateId.array());
-                            if (city && y < (water == CityLayout.DRY ? ground : water - 4)) {
-                                check("solid below city", state.isCollisionShapeFullBlock(level, pos), pos);
-                            }
-                            if (city && y > (water == CityLayout.DRY ? ground : water)
-                                    && (paving == 0 || y > ground)) {
+                            (city ? cityBlocks : changed ? blendBlocks : exterior).update(stateId.putInt(0, Block.getId(state)).array());
+                            if (city && y < (water == CityLayout.DRY ? ground : water - 4)) check("solid below city", state.isCollisionShapeFullBlock(level, pos), pos);
+                            if (city && y > (water == CityLayout.DRY ? ground : water) && (paving == 0 || y > ground)) {
                                 check("dry above waterline", !state.getFluidState().is(FluidTags.WATER), pos);
                             }
                         }
                         if (changed && water == CityLayout.DRY && paving == 0
-                                && level.getBlockState(pos.set(x, (city ? ground : layout.blendedGround(x, z)) + 1, z))
-                                        .is(BlockTags.LOGS)) {
+                                && level.getBlockState(pos.set(x, (city ? ground : layout.blendedGround(x, z)) + 1, z)).is(BlockTags.LOGS)) {
                             planted++;
-                            check("planting rooted on planned ground", level.getBlockState(pos.move(0, -1, 0))
-                                    .isCollisionShapeFullBlock(level, pos), pos);
+                            check("planting rooted on planned ground", level.getBlockState(pos.move(0, -1, 0)).isCollisionShapeFullBlock(level, pos), pos);
                         }
                         if (city) {
                             columns++;
@@ -408,10 +381,9 @@ public final class CityWorldAudit {
                                         && level.getBlockState(pos.above()).is(Blocks.STONE_BRICK_WALL), pos);
                                 boolean attached = false;
                                 for (var side : Direction.Plane.HORIZONTAL) {
-                                    int nextX = x + side.getStepX();
-                                    int nextZ = z + side.getStepZ();
-                                    attached |= layout.parapet(nextX, nextZ) && layout.railDeck(nextX, nextZ) == deck
-                                            || layout.paving(nextX, nextZ) != 0 && layout.ground(nextX, nextZ) == deck;
+                                    int nx = x + side.getStepX(), nz = z + side.getStepZ();
+                                    attached |= layout.parapet(nx, nz) && layout.railDeck(nx, nz) == deck
+                                            || layout.paving(nx, nz) != 0 && layout.ground(nx, nz) == deck;
                                 }
                                 check("parapet has an attached fascia", attached, pos);
                             }
@@ -429,75 +401,54 @@ public final class CityWorldAudit {
                                 int surface = layout.surface(x, z);
                                 minStreet = Math.min(minStreet, surface);
                                 maxStreet = Math.max(maxStreet, surface);
-                                if (water == CityLayout.DRY && pavementSlope(x, z)
-                                        && (slope == null || closer(pos.set(x, ground, z), slope, spawn))) {
+                                if (water == CityLayout.DRY && pavementSlope(x, z) && (slope == null || closer(pos.set(x, ground, z), slope, spawn))) {
                                     slope = pos.set(x, ground, z).immutable();
                                 }
                                 if (water != CityLayout.DRY) {
                                     maxBridgeClearance = Math.max(maxBridgeClearance, surface / 2.0 - water - 1);
                                     if (!layout.pier(x, z)) {
                                         maxAirBelowDeck = Math.max(maxAirBelowDeck, ground - water - 1);
-                                        for (int y = water + 1; y < ground; y++) {
-                                            other.set(x, y, z);
-                                            check("air in bridge span", level.getBlockState(other).isAir(), other);
-                                        }
+                                        for (int y = water + 1; y < ground; y++) check("air in bridge span", level.getBlockState(other.set(x, y, z)).isAir(), other);
                                     }
-                                    if (bridge == null || closer(pos, bridge, spawn)) {
-                                        bridge = pos.immutable();
-                                    }
+                                    if (bridge == null || closer(pos, bridge, spawn)) bridge = pos.immutable();
                                 }
                             }
                             if (water != CityLayout.DRY) {
                                 wet++;
                                 for (int y = water - 3; y <= water; y++) {
-                                    pos.set(x, y, z);
-                                    var state = chunk.getBlockState(pos);
+                                    var state = chunk.getBlockState(pos.set(x, y, z));
                                     var fluid = state.getFluidState();
-                                    check("settled water", fluid.is(FluidTags.WATER) && fluid.isSource()
-                                            || state.is(Blocks.STONE_BRICKS), pos);
+                                    check("settled water", fluid.is(FluidTags.WATER) && fluid.isSource() || state.is(Blocks.STONE_BRICKS), pos);
                                 }
-                            } else if (layout.waterfront(x, z) && paving == 0
-                                    && (waterfront == null || closer(pos.set(x, ground, z), waterfront, spawn))) {
+                            } else if (layout.waterfront(x, z) && paving == 0 && (waterfront == null || closer(pos.set(x, ground, z), waterfront, spawn))) {
                                 waterfront = pos.set(x, ground, z).immutable();
                             }
                             int bank = layout.bankLevel(x, z);
                             if (water == CityLayout.DRY && bank != CityLayout.DRY && paving == 0) {
                                 maxBankRise = Math.max(maxBankRise, ground - bank);
-                                check("natural bank meets water within three blocks", ground - bank <= 3,
-                                        pos.set(x, ground, z));
+                                check("natural bank meets water within three blocks", ground - bank <= 3, pos.set(x, ground, z));
                             }
                         }
                         if (changed && water == CityLayout.DRY) {
                             int top = city ? ground : checkBlend(level, x, z);
-                            if (!city) {
-                                blendSurface.update(stateId.putInt(0, top).array());
-                            }
+                            if (!city) blendSurface.update(stateId.putInt(0, top).array());
                             for (int[] offset : FORWARD) {
-                                int nx = x + offset[0];
-                                int nz = z + offset[1];
-                                if (!layout.touches(nx, nz) || layout.water(nx, nz) != CityLayout.DRY
-                                        || (city && layout.inside(nx, nz))) {
-                                    continue;
-                                }
+                                int nx = x + offset[0], nz = z + offset[1];
+                                if (!layout.touches(nx, nz) || layout.water(nx, nz) != CityLayout.DRY || (city && layout.inside(nx, nz))) continue;
                                 int next = layout.inside(nx, nz) ? layout.ground(nx, nz) : checkBlend(level, nx, nz);
                                 int rise = Math.abs(top - next);
                                 maxBlendRise = Math.max(maxBlendRise, rise);
                                 blendPairs++;
-                                check("one-block blend rise except vanilla rim", rise <= layout.permittedRise(x, z, nx, nz),
-                                        pos.set(x, top, z));
+                                check("one-block blend rise except vanilla rim", rise <= layout.permittedRise(x, z, nx, nz), pos.set(x, top, z));
                             }
-                            if (layout.rim(x, z)
-                                    && (blend == null || x > blend.getX())) {
-                                blend = pos.set(x, top, z).immutable();
-                            }
+                            if (layout.rim(x, z) && (blend == null || x > blend.getX())) blend = pos.set(x, top, z).immutable();
                         }
                     }
                 }
             }
         }
         if (vanillaLayout != null) {
-            return "Vanilla seed " + level.getSeed() + "\nEight-block exterior SHA-256 "
-                    + HexFormat.of().formatHex(exterior.digest()) + "\n";
+            return "Vanilla seed " + level.getSeed() + "\nEight-block exterior SHA-256 " + HexFormat.of().formatHex(exterior.digest()) + "\n";
         }
         inspectSupports(level);
         check("safe city spawn", layout.inside(spawn.getX(), spawn.getZ())

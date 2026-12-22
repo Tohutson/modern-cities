@@ -24,9 +24,7 @@ final class StreetPlacement {
     private final org.locationtech.jts.geom.prep.PreparedGeometry centre;
     private final boolean projectedContacts;
 
-    StreetPlacement(SketchSite site, List<Road> existing) {
-        this(site, existing, false);
-    }
+    StreetPlacement(SketchSite site, List<Road> existing) { this(site, existing, false); }
 
     StreetPlacement(SketchSite site, List<Road> existing, boolean projectedContacts) {
         this.site = site;
@@ -57,13 +55,11 @@ final class StreetPlacement {
     private boolean fits(Road road, List<Road> neighbors) {
         var crossings = new ArrayList<Coordinate>();
         for (Road other : neighbors) {
-            if (!other.bridge() && (parallel(road.path(), other.path())
-                    || parallel(other.path(), road.path()))) return false;
+            if (!other.bridge() && (parallel(road.path(), other.path()) || parallel(other.path(), road.path()))) return false;
             var meeting = meetings(road.path(), other.path());
             if (meeting == null) return false;
             for (Coordinate at : meeting) {
-                if (other.type() != LOCAL && tooClose(other.path(), at, junctions.getOrDefault(other, List.of())))
-                    return false;
+                if (other.type() != LOCAL && tooClose(other.path(), at, junctions.getOrDefault(other, List.of()))) return false;
                 if (road.type() != LOCAL && tooClose(road.path(), at, crossings)) return false;
                 crossings.add(at);
             }
@@ -75,8 +71,8 @@ final class StreetPlacement {
         var along = new LengthIndexedLine(path);
         double station = along.project(at);
         for (Coordinate there : existing) {
-            if (at.distance(there) >= site.m(60) || at.distance(there) < site.m(.005)) continue;
-            if (Math.abs(along.project(there) - station) < site.m(60)) return true;
+            if (at.distance(there) < site.m(60) && at.distance(there) >= site.m(.005)
+                    && Math.abs(along.project(there) - station) < site.m(60)) return true;
         }
         return false;
     }
@@ -92,14 +88,12 @@ final class StreetPlacement {
             var matches = new ArrayList<double[]>();
             for (int j = 1; j < second.length; j++) {
                 var b = new LineSegment(second[j - 1], second[j]);
-                if (b.getLength() == 0 || Math.abs(Math.IEEEremainder(a.angle() - b.angle(), Math.PI))
-                        > Math.toRadians(12)) continue;
+                if (b.getLength() == 0 || Math.abs(Math.IEEEremainder(a.angle() - b.angle(), Math.PI)) > Math.toRadians(12)) continue;
                 double p = a.projectionFactor(b.p0), q = a.projectionFactor(b.p1);
                 double start = Math.max(0, Math.min(p, q)), end = Math.min(1, Math.max(p, q));
                 if (end <= start) continue;
                 Coordinate middle = a.pointAlong((start + end) / 2);
-                double separation = site.m(centre.covers(GEOMETRY.createPoint(middle)) ? 60
-                        : site.postwar(middle) ? 80 : 70);
+                double separation = site.m(centre.covers(GEOMETRY.createPoint(middle)) ? 60 : site.postwar(middle) ? 80 : 70);
                 if (b.distance(middle) < separation) matches.add(new double[]{start, end});
             }
             matches.sort(java.util.Comparator.comparingDouble(pair -> pair[0]));
@@ -130,10 +124,7 @@ final class StreetPlacement {
         for (Road other : nearby(road, projectedContacts ? .002 : 0)) {
             var contacts = meetings(road.path(), other.path());
             if (contacts == null) contacts = SketchSite.intersection(road.path(), other.path()).getCoordinates();
-            for (Coordinate at : contacts) {
-                meets.add(at);
-                junctions.get(other).add(at);
-            }
+            for (Coordinate at : contacts) { meets.add(at); junctions.get(other).add(at); }
         }
         junctions.put(road, meets);
         index.insert(road.path().getEnvelopeInternal(), road);
@@ -162,7 +153,7 @@ final class StreetPlacement {
         var index = new LengthIndexedLine(b);
         for (Coordinate end : new Coordinate[]{a.getCoordinateN(0), a.getCoordinateN(a.getNumPoints() - 1)}) {
             var p = index.extractPoint(index.project(end));
-            if (p.distance(end) < .001 && at.stream().noneMatch(other -> other.distance(p) < .002)) at.add(p);
+            if (p.distance(end) < .001 && at.stream().noneMatch(o -> o.distance(p) < .002)) at.add(p);
         }
     }
 }

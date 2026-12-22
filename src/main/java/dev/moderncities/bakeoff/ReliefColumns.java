@@ -475,15 +475,12 @@ final class ReliefColumns {
             var rows = new ArrayList<List<Double>>(end - start + 1);
             for (int z = start; z <= end; z++) rows.add(new ArrayList<>());
             crossings(polygon.getExteriorRing(), start, end, rows);
-            for (int h = 0; h < polygon.getNumInteriorRing(); h++) {
-                crossings(polygon.getInteriorRingN(h), start, end, rows);
-            }
+            for (int h = 0; h < polygon.getNumInteriorRing(); h++) crossings(polygon.getInteriorRingN(h), start, end, rows);
             for (int row = 0; row < rows.size(); row++) {
                 var cuts = rows.get(row);
                 cuts.sort(Double::compare);
                 for (int j = 1; j < cuts.size(); j += 2) {
-                    int left = Math.max(-radius, (int) Math.ceil(cuts.get(j - 1)));
-                    int right = Math.min(radius + 1, (int) Math.ceil(cuts.get(j)));
+                    int left = Math.max(-radius, (int) Math.ceil(cuts.get(j - 1))), right = Math.min(radius + 1, (int) Math.ceil(cuts.get(j)));
                     for (int x = left; x < right; x++) column.accept(x, start + row);
                 }
             }
@@ -495,8 +492,7 @@ final class ReliefColumns {
         for (int i = 1; i < points.length; i++) {
             var a = points[i - 1];
             var b = points[i];
-            int first = Math.max(start, (int) Math.ceil(Math.min(a.y, b.y)));
-            int last = Math.min(end + 1, (int) Math.ceil(Math.max(a.y, b.y)));
+            int first = Math.max(start, (int) Math.ceil(Math.min(a.y, b.y))), last = Math.min(end + 1, (int) Math.ceil(Math.max(a.y, b.y)));
             for (int z = first; z < last; z++) rows.get(z - start).add(a.x + (b.x - a.x) * (z - a.y) / (b.y - a.y));
         }
     }

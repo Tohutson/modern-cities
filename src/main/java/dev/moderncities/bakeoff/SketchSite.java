@@ -188,17 +188,11 @@ final class SketchSite {
         return GEOMETRY.createMultiPolygon(serviceable.toArray(Polygon[]::new));
     }
 
-    double m(double metres) {
-        return metres * unitsPerMetre;
-    }
+    double m(double metres) { return metres * unitsPerMetre; }
 
     Polygon parcelAt(Coordinate p) {
         var point = GEOMETRY.createPoint(p);
-        for (Polygon parcel : parcels) {
-            if (parcel.covers(point)) {
-                return parcel;
-            }
-        }
+        for (Polygon parcel : parcels) if (parcel.covers(point)) return parcel;
         return null;
     }
 
@@ -207,69 +201,33 @@ final class SketchSite {
         double distance = nearest.distance(p);
         for (LineSegment segment : riverSegments) {
             double other = segment.distance(p);
-            if (other < distance) {
-                distance = other;
-                nearest = segment;
-            }
+            if (other < distance) { distance = other; nearest = segment; }
         }
         return new Shore(nearest.angle(), distance, nearest.closestPoint(p));
     }
 
-    Coordinate centre(String zone) {
-        Geometry area = district(zone);
-        return area.getInteriorPoint().getCoordinate();
-    }
-
-    Geometry district(String zone) {
-        return intersection(safe, districts.get(zone).area());
-    }
-
-    boolean postwar(Coordinate p) {
-        return postwar.covers(GEOMETRY.createPoint(p));
-    }
-
-    boolean outlet(Coordinate p) {
-        return Math.hypot(p.x, p.y) >= radius - m(8);
-    }
-
-    boolean dry(Coordinate p) {
-        return covers(GEOMETRY.createPoint(p));
-    }
-
-    boolean dry(Coordinate a, Coordinate b) {
-        return !a.equals2D(b) && covers(line(a, b));
-    }
+    Coordinate centre(String zone) { return district(zone).getInteriorPoint().getCoordinate(); }
+    Geometry district(String zone) { return intersection(safe, districts.get(zone).area()); }
+    boolean postwar(Coordinate p) { return postwar.covers(GEOMETRY.createPoint(p)); }
+    boolean outlet(Coordinate p) { return Math.hypot(p.x, p.y) >= radius - m(8); }
+    boolean dry(Coordinate p) { return covers(GEOMETRY.createPoint(p)); }
+    boolean dry(Coordinate a, Coordinate b) { return !a.equals2D(b) && covers(line(a, b)); }
 
     PreparedGeometry dryParcel(Coordinate position) {
         var point = GEOMETRY.createPoint(position);
-        for (PreparedGeometry parcel : dryParcels) {
-            if (parcel.covers(point)) {
-                return parcel;
-            }
-        }
+        for (PreparedGeometry parcel : dryParcels) if (parcel.covers(point)) return parcel;
         return null;
     }
 
     private boolean covers(Geometry path) {
-        if (dryParcels == null) {
-            return prepared.covers(path);
-        }
-        for (PreparedGeometry parcel : dryParcels) {
-            if (parcel.covers(path)) {
-                return true;
-            }
-        }
+        if (dryParcels == null) return prepared.covers(path);
+        for (PreparedGeometry parcel : dryParcels) if (parcel.covers(path)) return true;
         return false;
     }
 
     List<LineString> clip(LineString path, Geometry zone, PreparedGeometry preparedZone) {
-        if (preparedZone.covers(path)) {
-            return List.of(path);
-        }
-        if (!preparedZone.intersects(path)) {
-            return List.of();
-        }
-        return lines(intersection(path, zone));
+        if (preparedZone.covers(path)) return List.of(path);
+        return preparedZone.intersects(path) ? lines(intersection(path, zone)) : List.of();
     }
 
     List<LineString> waterfront() {
@@ -280,7 +238,7 @@ final class SketchSite {
                 Coordinate before = river.extractPoint(Math.max(0, d - m(35)));
                 Coordinate after = river.extractPoint(Math.min(river.getEndIndex(), d + m(35)));
                 double angle = Math.atan2(after.y - before.y, after.x - before.x);
-                points.add(move(river.extractPoint(d), angle + side * Math.PI / 2, riverWidth/2 + m(35)));
+                points.add(move(river.extractPoint(d), angle + side * Math.PI / 2, riverWidth / 2 + m(35)));
             }
             LineString offset = line(points.toArray(Coordinate[]::new));
             result.addAll(clip((LineString) DouglasPeuckerSimplifier.simplify(offset, m(3)), safe, prepared));
@@ -293,12 +251,8 @@ final class SketchSite {
     }
 
     static Geometry diff(Geometry a, Geometry b) {
-        Geometry ha = homogeneous(a);
-        Geometry hb = homogeneous(b);
-        if (ha.isEmpty() || hb.isEmpty()) {
-            return ha;
-        }
-        return OverlayNGRobust.overlay(ha, hb, OverlayNG.DIFFERENCE);
+        Geometry ha = homogeneous(a), hb = homogeneous(b);
+        return ha.isEmpty() || hb.isEmpty() ? ha : OverlayNGRobust.overlay(ha, hb, OverlayNG.DIFFERENCE);
     }
 
     private static Geometry homogeneous(Geometry g) {

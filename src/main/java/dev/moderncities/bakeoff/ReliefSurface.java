@@ -188,65 +188,44 @@ final class ReliefSurface {
         boolean highRiver = works == null && survey.joinsVanilla();
         double mass = WATER_DATUM + setting.base + (highRiver ? 15 : 0);
         double waves = .42 * Math.cos((x + 300) / 410) * Math.cos((z - 360) / 520)
-                + .35 * Math.sin((x + .40 * z) / 530)
-                + .23 * Math.sin((z - .35 * x) / 300);
-        double h = setting.hill * (1 - .65 * flatDistrict[i]) * (.35 + waves);
-        h += 4 * Math.sin((x + z * .7) / 240) + 3 * Math.sin((z - x * .6) / 190);
-        h -= 5 * Math.sin((x - .3 * z) / 390);
+                + .35 * Math.sin((x + .40 * z) / 530) + .23 * Math.sin((z - .35 * x) / 300);
+        double h = setting.hill * (1 - .65 * flatDistrict[i]) * (.35 + waves)
+                + 4 * Math.sin((x + z * .7) / 240) + 3 * Math.sin((z - x * .6) / 190) - 5 * Math.sin((x - .3 * z) / 390);
         h = mass + h * (highRiver ? .63 : 1);
         if (nearestWet[i] >= 0) {
             double shoreline = highRiver ? 85 : WATER_DATUM + DECK_MARGIN + 1;
             h = mix(shoreline, h, .64 + .36 * smooth(shoreDistance[i] / 420));
         }
-        // Lift the whole valley shoulder toward the joined river's deck datum. The
-        // lower neighbouring ponds must not make the target flip along their shared seam.
         if (!highRiver) {
-            h = 76 + 10 * Math.tanh((h - 76) / 11);
-            h += 1.5 * Math.sin((x + 950) / 195) * Math.exp(-Math.pow((z + 235) / 350, 2));
+            h = 76 + 10 * Math.tanh((h - 76) / 11)
+                    + 1.5 * Math.sin((x + 950) / 195) * Math.exp(-Math.pow((z + 235) / 350, 2));
         } else {
-            double shoulder = smooth((riverDistance[i] - site.riverWidth / 2 - 70) / 930);
-            h = mix(riverLevel[i] + DECK_MARGIN + 1, h, shoulder);
+            h = mix(riverLevel[i] + DECK_MARGIN + 1, h, smooth((riverDistance[i] - site.riverWidth / 2 - 70) / 930));
         }
         if (works != null && nearestWet[i] >= 0) {
-            double shore = water[nearestWet[i]] + DECK_MARGIN + .5;
-            h = mix(shore, h, .22 + .78 * smooth(shoreDistance[i] / 175));
+            h = mix(water[nearestWet[i]] + DECK_MARGIN + .5, h, .22 + .78 * smooth(shoreDistance[i] / 175));
         }
         return h;
     }
 
-    boolean inUpperReach(double x, double z) {
-        return upperWater != null && upperWater.locate(new Coordinate(x, z)) != Location.EXTERIOR;
-    }
-
-    double target(double x, double z) {
-        return interpolate(this, target, x, z);
-    }
+    boolean inUpperReach(double x, double z) { return upperWater != null && upperWater.locate(new Coordinate(x, z)) != Location.EXTERIOR; }
+    double target(double x, double z) { return interpolate(this, target, x, z); }
 
     static double interpolate(ReliefSurface surface, float[] field, double x, double z) {
         double col = (x + surface.extent) / STEP, row = (z + surface.extent) / STEP;
-        int stride = surface.width;
-        int left = Math.clamp((int) col, 0, stride - 2), top = Math.clamp((int) row, 0, stride - 2);
+        int stride = surface.width, left = Math.clamp((int) col, 0, stride - 2), top = Math.clamp((int) row, 0, stride - 2);
         int i = top * stride + left;
         double dx = Math.clamp(col - left, 0, 1), dz = Math.clamp(row - top, 0, 1);
         return mix(mix(field[i], field[i + 1], dx), mix(field[i + stride], field[i + stride + 1], dx), dz);
     }
 
-    boolean wet(double x, double z) {
-        return waterArea.locate(new Coordinate(x, z)) != Location.EXTERIOR;
-    }
+    boolean wet(double x, double z) { return waterArea.locate(new Coordinate(x, z)) != Location.EXTERIOR; }
 
     double wetHeight(double x, double z) {
-        if (works != null) {
-            return inUpperReach(x, z) ? works.upperLevel() : WATER_DATUM;
-        }
-        if (!survey.joinsVanilla()) {
-            // This fixed river body connects two standing waters at the same datum.
-            return WATER_DATUM;
-        }
+        if (works != null) return inUpperReach(x, z) ? works.upperLevel() : WATER_DATUM;
+        if (!survey.joinsVanilla()) return WATER_DATUM;
         int i = index(x, z);
-        if (rawWater[i] != MISSING) {
-            return rawWater[i] < WATER_DATUM ? WATER_DATUM : rawWater[i];
-        }
+        if (rawWater[i] != MISSING) return rawWater[i] < WATER_DATUM ? WATER_DATUM : rawWater[i];
         return interpolate(this, riverDistance, x, z) <= site.riverWidth / 2 + 2
                 ? interpolate(this, riverLevel, x, z) : WATER_DATUM;
     }
@@ -266,9 +245,7 @@ final class ReliefSurface {
         return (int) Math.ceil(2 * (highest + DECK_MARGIN));
     }
 
-    boolean nativeRim(int i) {
-        return vanilla[i] != MISSING && Math.hypot(x(i), z(i)) >= reach(x(i), z(i)) - NATIVE_RIM;
-    }
+    boolean nativeRim(int i) { return vanilla[i] != MISSING && Math.hypot(x(i), z(i)) >= reach(x(i), z(i)) - NATIVE_RIM; }
 
     double reach(double x, double z) {
         int[] widths = survey.rings();
@@ -278,25 +255,12 @@ final class ReliefSurface {
     }
 
     int index(double x, double z) {
-        int col = (int) Math.round((x + extent) / STEP);
-        int row = (int) Math.round((z + extent) / STEP);
+        int col = (int) Math.round((x + extent) / STEP), row = (int) Math.round((z + extent) / STEP);
         return col < 0 || row < 0 || col >= width || row >= width ? -1 : row * width + col;
     }
 
-    int x(int index) {
-        return index % width * STEP - extent;
-    }
-
-    int z(int index) {
-        return index / width * STEP - extent;
-    }
-
-    static double smooth(double t) {
-        t = Math.clamp(t, 0, 1);
-        return t * t * (3 - 2 * t);
-    }
-
-    static double mix(double a, double b, double t) {
-        return a + (b - a) * t;
-    }
+    int x(int index) { return index % width * STEP - extent; }
+    int z(int index) { return index / width * STEP - extent; }
+    static double smooth(double t) { t = Math.clamp(t, 0, 1); return t * t * (3 - 2 * t); }
+    static double mix(double a, double b, double t) { return a + (b - a) * t; }
 }

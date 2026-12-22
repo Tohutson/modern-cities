@@ -27,31 +27,21 @@ import static dev.moderncities.bakeoff.SketchSite.*;
 final class FinalRound {
     private FinalRound() {}
 
-    static void subdivisions(SketchNetwork network) {
-        subdivisions(network, false);
-    }
+    static void subdivisions(SketchNetwork network) { subdivisions(network, false); }
 
     static void subdivisions(SketchNetwork network, boolean grown) {
         var site = network.site;
         Geometry suburb = site.district(POSTWAR);
-        // An inset keeps the local streets clear of older roads and leaves frontage along the shore.
-        Geometry setback = grown ? subdivisionSetback(network, suburb)
-                : streetwork(network.roads).buffer(site.m(36));
-        Geometry cells = diff(suburb, setback);
-        for (Polygon cell : polygons(cells)) {
-            if (cell.getArea() < site.m(105) * site.m(105)) {
-                continue;
-            }
-            // The post-war clearance includes the setback from an existing street.
+        Geometry setback = grown ? subdivisionSetback(network, suburb) : streetwork(network.roads).buffer(site.m(36));
+        for (Polygon cell : polygons(diff(suburb, setback))) {
+            if (cell.getArea() < site.m(105) * site.m(105)) continue;
             double insetDistance = site.m(network.repair ? 42 : 34);
             for (Polygon inset : polygons(cell.buffer(-insetDistance))) {
                 var ring = (LineString) DouglasPeuckerSimplifier.simplify(inset.getExteriorRing(), site.m(14));
                 var neighbourhood = PreparedGeometryFactory.prepare(cell);
                 LineString street = round(ring, site.m(25));
                 if (ring.getLength() < site.m(155) || !neighbourhood.covers(street)
-                        || network.repair && !site.prepared.covers(street)) {
-                    continue;
-                }
+                        || network.repair && !site.prepared.covers(street)) continue;
                 var along = new LengthIndexedLine(street);
                 var links = new ArrayList<LineString>();
                 double length = street.getLength();
@@ -59,65 +49,44 @@ final class FinalRound {
                 for (int station = 0; station < entries * 6 && links.size() < entries; station++) {
                     Coordinate origin = along.extractPoint(length * (.11 + station * .38196601125) % length);
                     Coordinate tie = network.visibleTarget(origin, site.m(210));
-                    if (tie == null || origin.distance(tie) < site.m(25) ||
-                            links.stream().anyMatch(other -> other.getCoordinateN(0).distance(origin) < site.m(90)
-                                    || other.getCoordinateN(1).distance(tie) < site.m(65))) {
-                        continue;
-                    }
+                    if (tie == null || origin.distance(tie) < site.m(25)
+                            || links.stream().anyMatch(o -> o.getCoordinateN(0).distance(origin) < site.m(90)
+                                    || o.getCoordinateN(1).distance(tie) < site.m(65))) continue;
                     LineString access = line(origin, tie);
                     if (intersection(access, street).getLength() < site.m(.01)
-                            && !access.crosses(street) && links.stream().noneMatch(access::intersects)) {
-                        links.add(access);
-                    }
+                            && !access.crosses(street) && links.stream().noneMatch(access::intersects)) links.add(access);
                 }
-                if (links.isEmpty()) {
-                    continue;
-                }
+                if (links.isEmpty()) continue;
                 List<LineString> branchLinks;
                 if (network.repair) {
                     var loop = new Road(street, RoadClass.LOCAL, false);
                     var accepted = new ArrayList<LineString>();
                     for (var link : links) {
                         var access = new Road(link, RoadClass.LOCAL, false);
-                        if (network.place(accepted.isEmpty() ? List.of(loop, access) : List.of(access))) {
-                            accepted.add(link);
-                        }
+                        if (network.place(accepted.isEmpty() ? List.of(loop, access) : List.of(access))) accepted.add(link);
                     }
                     if (accepted.isEmpty()) continue;
                     branchLinks = accepted;
                 } else {
                     network.add(RoadClass.LOCAL, street);
-                    for (var link : links) {
-                        network.add(RoadClass.LOCAL, link);
-                    }
+                    links.forEach(l -> network.add(RoadClass.LOCAL, l));
                     branchLinks = links;
                 }
-                // A short street runs into the interior where there's room between opposite sides.
                 var branchStations = length > site.m(550) ? new double[]{.67, .36, .84}
                         : length > site.m(400) ? new double[]{.67, .36} : new double[0];
                 var branchStarts = new ArrayList<Coordinate>();
-                if (grown) {
-                    for (LineString link : branchLinks) {
-                        branchStarts.add(link.getCoordinateN(0));
-                    }
-                } else {
-                    branchStarts.add(branchLinks.getFirst().getCoordinateN(0));
-                }
-                for (double station : branchStations) {
-                    branchStarts.add(along.extractPoint(length * station));
-                }
+                if (grown) branchLinks.forEach(l -> branchStarts.add(l.getCoordinateN(0)));
+                else branchStarts.add(branchLinks.getFirst().getCoordinateN(0));
+                for (double s : branchStations) branchStarts.add(along.extractPoint(length * s));
                 for (int station = 0; station < branchStarts.size(); station++) {
-                    Coordinate start = branchStarts.get(station);
-                    Coordinate inside = inset.getInteriorPoint().getCoordinate();
+                    Coordinate start = branchStarts.get(station), inside = inset.getInteriorPoint().getCoordinate();
                     double heading = Math.atan2(inside.y - start.y, inside.x - start.x);
                     double depth = Math.min(start.distance(inside) * .60, site.m(55 + 28 * station));
-                    if (depth < site.m(network.repair ? 35 : 27)) {
-                        continue;
-                    }
+                    if (depth < site.m(network.repair ? 35 : 27)) continue;
                     var branch = line(start, move(start, heading, depth * .53), move(start, heading + .28, depth));
                     if (neighbourhood.covers(branch) && !branch.crosses(street)
-                            && branchLinks.stream().noneMatch(link -> !link.getCoordinateN(0).equals2D(start)
-                                    && branch.distance(link) < site.m(24))
+                            && branchLinks.stream().noneMatch(l -> !l.getCoordinateN(0).equals2D(start)
+                                    && branch.distance(l) < site.m(24))
                             && network.visibleTarget(branch.getEndPoint().getCoordinate(), site.m(22)) == null) {
                         network.add(RoadClass.LOCAL, branch);
                     }
@@ -132,8 +101,7 @@ final class FinalRound {
         search.expandBy(setback);
         var strips = new ArrayList<Geometry>();
         for (Road road : network.roads) {
-            if (road.path().getEnvelopeInternal().intersects(search)
-                    && suburb.isWithinDistance(road.path(), setback)) {
+            if (road.path().getEnvelopeInternal().intersects(search) && suburb.isWithinDistance(road.path(), setback)) {
                 strips.add(road.path().buffer(setback, 4));
             }
         }
