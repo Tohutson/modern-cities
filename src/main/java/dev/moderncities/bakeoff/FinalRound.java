@@ -6,33 +6,28 @@ import org.locationtech.jts.geom.Geometry;
 import org.locationtech.jts.geom.LineString;
 import org.locationtech.jts.geom.Polygon;
 import org.locationtech.jts.geom.prep.PreparedGeometryFactory;
-import org.locationtech.jts.index.strtree.STRtree;
 import org.locationtech.jts.linearref.LengthIndexedLine;
-import org.locationtech.jts.operation.polygonize.Polygonizer;
-import org.locationtech.jts.operation.union.UnaryUnionOp;
 import org.locationtech.jts.operation.union.CascadedPolygonUnion;
 import org.locationtech.jts.simplify.DouglasPeuckerSimplifier;
 
 import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
 import static dev.moderncities.bakeoff.SketchNetwork.Road;
 import static dev.moderncities.bakeoff.SketchNetwork.RoadClass;
 import static dev.moderncities.bakeoff.SketchSite.*;
 
-/** Local street repairs shared by the two final-round sketches. */
+/** Postwar subdivision loops shared by grown-history planning. */
 final class FinalRound {
     private FinalRound() {}
 
-    static void subdivisions(SketchNetwork network) { subdivisions(network, false); }
-
     static void subdivisions(SketchNetwork network, boolean grown) {
+        if (!grown) {
+            throw new IllegalArgumentException("Only grown-history subdivisions are supported");
+        }
         var site = network.site;
         Geometry suburb = site.district(POSTWAR);
-        Geometry setback = grown ? subdivisionSetback(network, suburb) : streetwork(network.roads).buffer(site.m(36));
+        Geometry setback = subdivisionSetback(network, suburb);
         for (Polygon cell : polygons(diff(suburb, setback))) {
             if (cell.getArea() < site.m(105) * site.m(105)) continue;
             double insetDistance = site.m(network.repair ? 42 : 34);
@@ -75,8 +70,7 @@ final class FinalRound {
                 var branchStations = length > site.m(550) ? new double[]{.67, .36, .84}
                         : length > site.m(400) ? new double[]{.67, .36} : new double[0];
                 var branchStarts = new ArrayList<Coordinate>();
-                if (grown) branchLinks.forEach(l -> branchStarts.add(l.getCoordinateN(0)));
-                else branchStarts.add(branchLinks.getFirst().getCoordinateN(0));
+                branchLinks.forEach(l -> branchStarts.add(l.getCoordinateN(0)));
                 for (double s : branchStations) branchStarts.add(along.extractPoint(length * s));
                 for (int station = 0; station < branchStarts.size(); station++) {
                     Coordinate start = branchStarts.get(station), inside = inset.getInteriorPoint().getCoordinate();
@@ -122,126 +116,5 @@ final class FinalRound {
         }
         points.add(points.getFirst());
         return line(points.toArray(Coordinate[]::new));
-    }
-
-    static List<Road> fillGaps(SketchSite site, List<Road> connected) {
-        var result = new ArrayList<>(connected);
-        double reach = site.m(94);
-        var router = new LandLinks(site, 16);
-        for (int pass = 0; pass < 5; pass++) {
-            Geometry streets = streetwork(result);
-            var index = new STRtree();
-            for (Road road : result) {
-                if (!road.bridge()) {
-                    index.insert(road.path().getEnvelopeInternal(), road);
-                }
-            }
-            var gaps = polygons(diff(site.safe, streets.buffer(reach, 5))).stream()
-                    .filter(gap -> gap.getArea() > site.m(35)*site.m(35))
-                    .sorted(Comparator.comparingDouble(Polygon::getArea).reversed()).toList();
-            var added = new ArrayList<Road>();
-            for (Polygon gap : gaps) {
-                Coordinate middle = gap.getInteriorPoint().getCoordinate();
-                if (added.stream().anyMatch(road -> road.path().distance(GEOMETRY.createPoint(middle)) < reach)) {
-                    continue;
-                }
-                var entries = new ArrayList<Coordinate>();
-                var nearby = new Envelope(middle);
-                nearby.expandBy(site.m(380));
-                var candidates = new ArrayList<Road>();
-                index.query(nearby, value -> candidates.add((Road) value));
-                for (Road road : candidates) {
-                    var along = new LengthIndexedLine(road.path());
-                    double near = along.project(middle);
-                    for (double offset : new double[]{0, -site.m(42), site.m(42)}) {
-                        Coordinate target = along.extractPoint(near + offset);
-                        if (target.distance(middle) < site.m(380) && site.dry(middle, target)) {
-                            entries.add(target);
-                        }
-                    }
-                }
-                entries.sort(Comparator.comparingDouble(middle::distance));
-                if (entries.isEmpty() || (entries.size() < 2 && !site.postwar(middle))) {
-                    if (gap.getArea() > site.m(78) * site.m(78)) {
-                        addRoutedGap(site, router, gap, middle, candidates, added);
-                    }
-                    continue;
-                }
-                Coordinate first = entries.getFirst();
-                double heading = Math.atan2(first.y-middle.y, first.x-middle.x);
-                Coordinate second = entries.stream().filter(target -> {
-                    double angle = Math.atan2(target.y-middle.y, target.x-middle.x);
-                    return Math.abs(Math.IEEEremainder(angle-heading, Math.PI*2)) > .82
-                            && first.distance(target) >= site.m(65);
-                }).findFirst().orElse(null);
-                if (second != null || site.postwar(middle)) {
-                    var path = second == null ? line(first, middle) : line(first, middle, second);
-                    added.add(new Road(path, RoadClass.LOCAL, false));
-                } else if (gap.getArea() > site.m(78) * site.m(78)) {
-                    addRoutedGap(site, router, gap, middle, candidates, added);
-                }
-            }
-            if (added.isEmpty()) {
-                break;
-            }
-            result.addAll(added);
-        }
-        return result;
-    }
-
-    private static void addRoutedGap(SketchSite site, LandLinks router, Polygon gap, Coordinate middle,
-                                     List<Road> candidates, List<Road> added) {
-        // An inland loop can serve a pocket through a single buildable neck.
-        double radius = Math.min(site.m(48), gap.getBoundary().distance(GEOMETRY.createPoint(middle)) * .8);
-        if (radius < site.m(14)) {
-            return;
-        }
-        var points = new Coordinate[9];
-        for (int i = 0; i < points.length - 1; i++) {
-            points[i] = move(middle, i * Math.PI / 4, radius);
-        }
-        points[8] = points[0];
-        var loop = new Road(line(points), RoadClass.LOCAL, false);
-        Road link = router.connect(router.entrances(List.of(loop)), router.entrances(candidates), site.m(520));
-        if (link != null) {
-            added.add(loop);
-            added.add(new Road(link.path(), RoadClass.LOCAL, false));
-        }
-    }
-
-    private static Geometry streetwork(List<Road> roads) {
-        return UnaryUnionOp.union(roads.stream().filter(r -> !r.bridge()).map(Road::path).toList(), GEOMETRY);
-    }
-
-    static List<Road> removeSlivers(SketchSite site, List<Road> noded) {
-        var result = new ArrayList<>(noded);
-        var polygonizer = new Polygonizer();
-        var index = new STRtree();
-        for (Road road : result) {
-            polygonizer.add(road.path());
-            if (road.type() == RoadClass.LOCAL) {
-                index.insert(road.path().getEnvelopeInternal(), road);
-            }
-        }
-        Set<Road> removed = new HashSet<>();
-        for (Object face : polygonizer.getPolygons()) {
-            Polygon block = (Polygon) face;
-            if (2*block.getArea()/block.getLength() >= site.m(15)) {
-                continue;
-            }
-            var boundary = PreparedGeometryFactory.prepare(block.getBoundary());
-            var candidates = new ArrayList<Road>();
-            index.query(new Envelope(block.getEnvelopeInternal()), value -> {
-                Road road = (Road) value;
-                if (boundary.covers(road.path())) {
-                    candidates.add(road);
-                }
-            });
-            if (candidates.stream().noneMatch(removed::contains)) {
-                candidates.stream().max(Comparator.comparingDouble(r -> r.path().getLength())).ifPresent(removed::add);
-            }
-        }
-        result.removeAll(removed);
-        return result;
     }
 }

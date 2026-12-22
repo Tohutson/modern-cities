@@ -23,8 +23,8 @@ public final class SketchMain {
     }
 
     static Graph plan(String candidate, Path path) throws Exception {
-        boolean grown = candidate.equals("C");
-        return plan(candidate, new SketchSite(path, grown));
+        requireCandidateC(candidate);
+        return plan(candidate, new SketchSite(path, true));
     }
 
     static Graph plan(String candidate, SketchSite site) {
@@ -32,38 +32,30 @@ public final class SketchMain {
     }
 
     static Graph plan(String candidate, SketchSite site, boolean repair) {
-        boolean grown = candidate.equals("C");
-        SketchNetwork network = new SketchNetwork(site, !candidate.equals("B"), grown, repair);
-        String name = switch (candidate) {
-            case "A" -> {
-                FrameAndFill.plan(network);
-                yield "A · Frame and fill";
-            }
-            case "B" -> {
-                new FieldGuided(network).plan();
-                yield "B · Field-guided";
-            }
-            case "C" -> {
-                new GrownHistory(network).plan();
-                yield "C · Grown history";
-            }
-            default -> throw new AssertionError(candidate);
-        };
+        requireCandidateC(candidate);
+        SketchNetwork network = new SketchNetwork(site, repair);
+        new GrownHistory(network).plan();
         List<SketchNetwork.Road> roads = network.finish();
         if (roads.isEmpty()) {
             throw new IllegalStateException("The sketch produced no connected streets");
         }
-        return new Graph(site, roads, name, network.finishAudit());
+        return new Graph(site, roads, "C · Grown history", network.finishAudit());
+    }
+
+    private static void requireCandidateC(String candidate) {
+        if (!"C".equals(candidate)) {
+            throw new IllegalArgumentException("Only candidate C is supported, got: " + candidate);
+        }
     }
 
     public static void main(String[] args) throws Exception {
-        if (args.length != 3 || !Set.of("A", "B", "C").contains(args[0])) {
-            throw new IllegalArgumentException("Supply candidate A, B or C, site JSON and output JSON");
+        if (args.length != 3 || !"C".equals(args[0])) {
+            throw new IllegalArgumentException("Supply candidate C, site JSON and output JSON");
         }
         long started = System.nanoTime();
         Graph graph = plan(args[0], Path.of(args[1]));
         Path output = Path.of(args[2]);
-        if (args[0].equals("C") && Boolean.getBoolean("moderncities.preview.streetCleanup")) {
+        if (Boolean.getBoolean("moderncities.preview.streetCleanup")) {
             var cleanup = StreetCleanup.clean(graph.site(), graph.roads());
             Files.createDirectories(output.toAbsolutePath().getParent());
             writeGraph(graph, output.resolveSibling("before-" + output.getFileName()), 0);

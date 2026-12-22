@@ -145,11 +145,6 @@ public final class VanillaTerrain implements Terrain.Source {
         return chunks.computeIfAbsent(chunk, this::sampleChunk)[row * SAMPLES_PER_SIDE + column];
     }
 
-    /** Survey the block-resolution disk, with each worker owning its interpolation caches. */
-    public Terrain.Source exactDisk(int x, int z, int extent) {
-        return exactAnnulus(x, z, 0, extent);
-    }
-
     /** Survey only chunks touching the requested annulus. */
     public Terrain.Source exactAnnulus(int x, int z, int inner, int extent) {
         int minX = Math.floorDiv(x - extent, CHUNK_WIDTH);

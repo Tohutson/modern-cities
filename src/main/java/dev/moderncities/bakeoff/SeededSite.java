@@ -402,20 +402,12 @@ final class SeededSite {
                                    Geometry water, Geometry park, List<Polygon> parcels) {
         for (int offset : new int[]{20, 28, 38, 52, 68}) {
             Coordinate candidate = move(p, heading, sign * (riverWidth / 2 + offset));
-            Polygon found = parcel(parcels, candidate);
+            Polygon found = SketchSite.parcelAt(parcels, candidate);
             if (found == null) continue;
             var half = line(p, candidate);
             if (!park.intersects(half) && lines(intersection(half, water)).size() == 1) {
                 return new Landing(candidate, found);
             }
-        }
-        return null;
-    }
-
-    private static Polygon parcel(List<Polygon> parcels, Coordinate point) {
-        var probe = GEOMETRY.createPoint(point);
-        for (Polygon candidate : parcels) {
-            if (candidate.covers(probe)) return candidate;
         }
         return null;
     }

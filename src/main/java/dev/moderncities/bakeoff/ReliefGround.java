@@ -19,7 +19,6 @@ final class ReliefGround {
 
     record Face(double x, double z, int samples, double frontageMin, double frontageMax,
             double interiorMin, double interiorMax) {}
-    record Conflict(String rule, int x, int z, int otherX, int otherZ, double actual, double limit) {}
     record Range(Polygon polygon, double low, double high) {}
     record Result(float[] heights, List<Face> faces, List<Range> ranges) {}
     private record Run(int road, double start, LineSegment line) {}
@@ -97,9 +96,14 @@ final class ReliefGround {
     }
 
     private void openTerrain() {
-        int[][] fwd = {{-1, 0}, {-1, -1}, {0, -1}, {1, -1}}, bwd = {{1, 0}, {1, 1}, {0, 1}, {-1, 1}};
-        for (int i = 0; i < height.length; i++) for (int[] d : fwd) carry(i, d[0], d[1]);
-        for (int i = height.length - 1; i >= 0; i--) for (int[] d : bwd) carry(i, d[0], d[1]);
+        ReliefSurface.sweep8(site.width, ReliefSurface.STEP * 1.4142f, (cell, other, step) -> {
+            if (Float.isFinite(site.water[cell])) return;
+            float length = distance[other] + step;
+            if (length < distance[cell]) {
+                distance[cell] = length;
+                street[cell] = street[other];
+            }
+        });
         int park = site.zones.indexOf("park");
         for (int i = site.width; i < height.length - site.width; i++) {
             if (Float.isFinite(site.water[i]) || site.nativeRim(i) || !Float.isFinite(street[i])) continue;
@@ -116,14 +120,6 @@ final class ReliefGround {
 
     private double parkTexture(int i) {
         return .60 * Math.sin(site.x(i) / 45.0) * Math.sin(site.z(i) / 59.0);
-    }
-
-    private void carry(int i, int dx, int dz) {
-        int x = i % site.width + dx, z = i / site.width + dz;
-        if (x < 0 || z < 0 || x >= site.width || z >= site.width || Float.isFinite(site.water[i])) return;
-        int j = z * site.width + x;
-        float length = distance[j] + ReliefSurface.STEP * (dx == 0 || dz == 0 ? 1 : 1.4142f);
-        if (length < distance[i]) { distance[i] = length; street[i] = street[j]; }
     }
 
     private void fillFace(Polygon polygon, HashMap<LineSegment, Run> segments, List<StreetHeights.Profile> profiles) {

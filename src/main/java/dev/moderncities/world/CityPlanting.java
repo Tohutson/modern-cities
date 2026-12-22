@@ -36,7 +36,7 @@ final class CityPlanting {
                 long sample = hash(level.getSeed(), cx, cz);
                 int x = cx * SPACING + 1 + (int) (sample & 3), z = cz * SPACING + 1 + (int) (sample >>> 4 & 3);
                 if (!plantable(layout, x, z)) continue;
-                int base = ground(layout, x, z);
+                int base = layout.effectiveGround(x, z);
                 var biome = nativeBiome(level, QuartPos.fromBlock(x), QuartPos.fromBlock(layout.vanillaHeight(x, z)), QuartPos.fromBlock(z));
                 boolean city = layout.inside(x, z);
                 boolean woods = biome.is(BiomeTags.IS_FOREST) || biome.is(BiomeTags.IS_TAIGA)
@@ -53,7 +53,7 @@ final class CityPlanting {
                 if (!plantable(layout, x, z)) continue;
                 long sample = hash(level.getSeed(), x, z);
                 if ((sample & 31) > 4) continue;
-                int y = ground(layout, x, z);
+                int y = layout.effectiveGround(x, z);
                 if (!chunk.getBlockState(pos.set(x, y, z)).is(Blocks.GRASS_BLOCK)
                         || !chunk.getBlockState(pos.set(x, y + 1, z)).isAir()) continue;
                 var biome = nativeBiome(level, QuartPos.fromBlock(x), QuartPos.fromBlock(layout.vanillaHeight(x, z)), QuartPos.fromBlock(z));
@@ -83,7 +83,7 @@ final class CityPlanting {
                     continue;
                 }
                 int oldY = QuartPos.fromBlock(layout.vanillaHeight(x + 2, z + 2));
-                int newY = QuartPos.fromBlock(ground(layout, x + 2, z + 2));
+                int newY = QuartPos.fromBlock(layout.effectiveGround(x + 2, z + 2));
                 if (oldY == newY) {
                     continue;
                 }
@@ -118,30 +118,27 @@ final class CityPlanting {
     private static boolean plantable(CityLayout layout, int x, int z) {
         return layout.touches(x, z) && layout.water(x, z) == CityLayout.DRY && layout.paving(x, z) == 0
                 && !layout.inPlantingFreeRim(x, z) && !layout.weir(x, z)
-                && (layout.bankLevel(x, z) == CityLayout.DRY || ground(layout, x, z) >= layout.bankLevel(x, z) + 2)
+                && (layout.bankLevel(x, z) == CityLayout.DRY || layout.effectiveGround(x, z) >= layout.bankLevel(x, z) + 2)
                 && (!layout.inside(x, z) || layout.district(x, z) == District.PARK);
     }
 
     private static boolean treeFits(CityLayout layout, int x, int z, int height) {
         // Logs start at a full block boundary. A designed half-height cap would
         // leave a gap beneath the trunk, even when the canopy has clearance.
-        if (layout.designed() && layout.inside(x, z) && layout.halfStep(x, z)) {
+        if (layout.inside(x, z) && layout.halfStep(x, z)) {
             return false;
         }
         for (int dz = -2; dz <= 2; dz++) {
             for (int dx = -2; dx <= 2; dx++) {
+                int neighbourGround = layout.effectiveGround(x + dx, z + dz);
                 if (!plantable(layout, x + dx, z + dz)
-                        || ground(layout, x + dx, z + dz) > height + 1
-                        || ground(layout, x + dx, z + dz) < height - 3) {
+                        || neighbourGround > height + 1
+                        || neighbourGround < height - 3) {
                     return false;
                 }
             }
         }
         return true;
-    }
-
-    private static int ground(CityLayout layout, int x, int z) {
-        return layout.inside(x, z) ? layout.ground(x, z) : layout.blendedGround(x, z);
     }
 
     private static Tree species(Holder<Biome> biome, long sample) {

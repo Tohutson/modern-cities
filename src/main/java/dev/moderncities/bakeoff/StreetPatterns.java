@@ -7,16 +7,11 @@ import org.locationtech.jts.geom.LineString;
 import org.locationtech.jts.geom.prep.PreparedGeometryFactory;
 
 import static dev.moderncities.bakeoff.SketchNetwork.RoadClass;
-import static dev.moderncities.bakeoff.SketchSite.GEOMETRY;
 import static dev.moderncities.bakeoff.SketchSite.line;
 import static dev.moderncities.bakeoff.SketchSite.move;
 
 final class StreetPatterns {
     private StreetPatterns() {}
-
-    static Geometry box(double x0, double x1, double y0, double y1) {
-        return GEOMETRY.toGeometry(new Envelope(x0, x1, y0, y1));
-    }
 
     static LineString axis(Coordinate origin, double heading, double halfLength) {
         return line(move(origin, heading, -halfLength), move(origin, heading, halfLength));
@@ -52,36 +47,6 @@ final class StreetPatterns {
                 for (LineString part : network.site.clip(path, patch, prepared)) {
                     network.add(RoadClass.LOCAL, part);
                 }
-            }
-        }
-    }
-
-    static void loop(SketchNetwork network, Geometry patch, Coordinate centre, double angle,
-                     double across, double along, boolean culDeSac) {
-        var prepared = PreparedGeometryFactory.prepare(patch);
-        Coordinate[] points = new Coordinate[17];
-        for (int i = 0; i < points.length - 1; i++) {
-            double theta = i * 2 * Math.PI / (points.length - 1);
-            var a = move(centre, angle, network.site.m(along) * Math.cos(theta));
-            points[i] = move(a, angle + Math.PI/2, network.site.m(across) * Math.sin(theta));
-        }
-        points[points.length - 1] = points[0];
-        LineString ring = line(points);
-        if (!prepared.covers(ring)) {
-            return;
-        }
-        Coordinate first = points[0];
-        Coordinate second = points[8];
-        Coordinate entry = network.visibleTarget(first, network.site.m(185));
-        if (entry == null) {
-            first = second;
-            entry = network.visibleTarget(second, network.site.m(185));
-        }
-        if (entry != null) {
-            network.add(RoadClass.LOCAL, ring);
-            network.add(RoadClass.LOCAL, first, entry);
-            if (culDeSac) {
-                network.add(RoadClass.LOCAL, points[4], move(centre, angle + Math.PI/2, network.site.m(across * .29)));
             }
         }
     }

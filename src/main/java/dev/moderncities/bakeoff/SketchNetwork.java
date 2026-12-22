@@ -34,8 +34,6 @@ final class SketchNetwork {
 
     final SketchSite site;
     final List<Road> roads = new ArrayList<>();
-    private final boolean finalRound;
-    private final boolean grown;
     final boolean repair;
     private final StreetPlacement placement;
     private boolean repairedFoundingStreets;
@@ -48,10 +46,8 @@ final class SketchNetwork {
         return new FinishAudit(prunedMetres, disconnectedMetres);
     }
 
-    SketchNetwork(SketchSite site, boolean finalRound, boolean grown, boolean repair) {
+    SketchNetwork(SketchSite site, boolean repair) {
         this.site = site;
-        this.finalRound = finalRound;
-        this.grown = grown;
         this.repair = repair;
         placement = repair ? new StreetPlacement(site, roads) : null;
     }
@@ -91,7 +87,7 @@ final class SketchNetwork {
     }
 
     void bridges() {
-        var router = new LandLinks(site, finalRound ? 12 : 32);
+        var router = new LandLinks(site, 12);
         int used = 0;
         for (SketchSite.Bridge bridge : site.bridges) {
             if (used >= site.bridgeBudget) break;
@@ -126,24 +122,17 @@ final class SketchNetwork {
             targets.add(road.end());
         }
         targets.sort(Comparator.comparingDouble(tip::distance).thenComparing(Comparator.naturalOrder()));
-        for (Coordinate target : targets) {
-            double length = tip.distance(target);
-            if (length < site.m(.005)) return;
-            if (length > site.m(330)) break;
-            if (site.dry(tip, target) && place(List.of(new Road(line(tip, target), RoadClass.ARTERIAL, false)),
-                    targetPlacement, targetRoads)) return;
-        }
+        if (tryConnect(tip, targets, site.m(330), targetPlacement, targetRoads, RoadClass.ARTERIAL)) return;
         List<Road> inParcel = targetRoads.stream().filter(r -> !r.bridge() && parcel.intersects(r.path())).toList();
         if (inParcel.isEmpty() && fallbackAllRoads) inParcel = targetRoads.stream().filter(r -> !r.bridge()).toList();
         if (inParcel.isEmpty()) return;
-        Road link = router.connect(router.entrances(tip), router.entrances(inParcel),
-                Math.max(site.m(repairedFoundingStreets ? 1100 : 600), site.radius));
-        if (link != null && placeAnyClass(link.path(), targetPlacement, targetRoads)) return;
+        Road link = routeToParcel(tip, inParcel, router, true);
+        if (link != null && placeFirstClass(link.path(), targetPlacement, targetRoads, RoadClass.values())) return;
         List<Coordinate> junctions = parcelJunctions(tip, inParcel, site.m(160));
-        if (tryConnect(tip, junctions, targetPlacement, targetRoads, RoadClass.values())) return;
+        if (tryConnect(tip, junctions, Double.POSITIVE_INFINITY, targetPlacement, targetRoads, RoadClass.values())) return;
         var fallback = inParcel.stream().map(r -> DistanceOp.nearestPoints(point, r.path())[1])
                 .sorted(Comparator.comparingDouble(tip::distance).thenComparing(Comparator.naturalOrder())).toList();
-        if (tryConnect(tip, fallback, targetPlacement, targetRoads, RoadClass.values())) return;
+        if (tryConnect(tip, fallback, Double.POSITIVE_INFINITY, targetPlacement, targetRoads, RoadClass.values())) return;
         if (repair) {
             var emergency = new ArrayList<Coordinate>(junctions);
             emergency.addAll(fallback);
@@ -160,22 +149,28 @@ final class SketchNetwork {
         }
     }
 
-    private boolean placeAnyClass(LineString path, StreetPlacement targetPlacement, List<Road> targetRoads) {
-        for (RoadClass type : RoadClass.values()) {
+    private Road routeToParcel(Coordinate tip, List<Road> inParcel, LandLinks router, boolean radiusFloor) {
+        double limit = site.m(repairedFoundingStreets ? 1100 : 600);
+        if (radiusFloor) limit = Math.max(limit, site.radius);
+        return router.connect(router.entrances(tip), router.entrances(inParcel), limit);
+    }
+
+    private boolean placeFirstClass(LineString path, StreetPlacement targetPlacement,
+                                    List<Road> targetRoads, RoadClass... classes) {
+        for (RoadClass type : classes) {
             if (place(List.of(new Road(path, type, false)), targetPlacement, targetRoads)) return true;
         }
         return false;
     }
 
-    private boolean tryConnect(Coordinate tip, List<Coordinate> targets, StreetPlacement targetPlacement,
-                               List<Road> targetRoads, RoadClass... classes) {
+    private boolean tryConnect(Coordinate tip, List<Coordinate> targets, double maxLength,
+                               StreetPlacement targetPlacement, List<Road> targetRoads, RoadClass... classes) {
         for (Coordinate target : targets) {
-            if (tip.distance(target) < site.m(.005)) return true;
-            if (site.dry(tip, target)) {
-                var path = line(tip, target);
-                for (RoadClass type : classes) {
-                    if (place(List.of(new Road(path, type, false)), targetPlacement, targetRoads)) return true;
-                }
+            double length = tip.distance(target);
+            if (length < site.m(.005)) return true;
+            if (length > maxLength) return false;
+            if (site.dry(tip, target) && placeFirstClass(line(tip, target), targetPlacement, targetRoads, classes)) {
+                return true;
             }
         }
         return false;
@@ -217,19 +212,18 @@ final class SketchNetwork {
             return tip.equals2D(target) ? List.of() : List.of(new Road(line(tip, target), RoadClass.ARTERIAL, false));
         }
         List<Road> inParcel = roads.stream().filter(r -> !r.bridge() && parcel.intersects(r.path())).toList();
-        Road link = router.connect(router.entrances(tip), router.entrances(inParcel), site.m(repairedFoundingStreets ? 1100 : 600));
+        Road link = routeToParcel(tip, inParcel, router, false);
         return link == null ? null : List.of(new Road(link.path(), RoadClass.ARTERIAL, false));
     }
 
     Coordinate visibleTarget(Coordinate from, double limit) {
-        return visibleTarget(from, limit, roads, null, false);
+        return visibleTarget(from, limit, roads, null);
     }
 
-    private Coordinate visibleTarget(Coordinate from, double limit, List<Road> choices, Road excluded,
-                                     boolean crossOnly) {
+    private Coordinate visibleTarget(Coordinate from, double limit, List<Road> choices, Road excluded) {
         var point = GEOMETRY.createPoint(from);
         record Target(Coordinate point, double distance) {}
-        if (grown && crossOnly) {
+        if (excluded != null) {
             var targets = new ArrayList<Target>();
             for (Road road : choices) {
                 if (road == excluded || road.bridge()
@@ -249,16 +243,11 @@ final class SketchNetwork {
         Coordinate target = null;
         double best = limit;
         for (Road road : choices) {
-            if (road == excluded || road.bridge()
-                    || road.path().getEnvelopeInternal().distance(point.getEnvelopeInternal()) > best) continue;
+            if (road.bridge() || road.path().getEnvelopeInternal().distance(point.getEnvelopeInternal()) > best) continue;
             Coordinate near = DistanceOp.nearestPoints(point, road.path())[1];
             double d = from.distance(near);
-            if (d < site.m(0.01)) {
-                if (!crossOnly && excluded == null) return new Coordinate(from);
-                continue;
-            }
-            if (d < best && site.dry(from, near)
-                    && (!crossOnly || line(from, near).intersection(excluded.path()).getLength() <= site.m(0.01))) {
+            if (d < site.m(0.01)) return new Coordinate(from);
+            if (d < best && site.dry(from, near)) {
                 target = near;
                 best = d;
             }
@@ -271,18 +260,16 @@ final class SketchNetwork {
         var streetwork = node(roads);
         var ties = new ArrayList<Road>();
         var index = new STRtree();
-        if (grown) streetwork.forEach(r -> index.insert(r.path().getEnvelopeInternal(), r));
+        streetwork.forEach(r -> index.insert(r.path().getEnvelopeInternal(), r));
         for (var entry : adjacency(streetwork).entrySet()) {
             Coordinate end = entry.getKey();
             if (entry.getValue().size() != 1 || site.outlet(end)) continue;
             Road road = entry.getValue().getFirst();
             var candidates = new ArrayList<Road>();
-            if (grown) {
-                var search = new Envelope(end);
-                search.expandBy(site.m(105));
-                index.query(search, item -> candidates.add((Road) item));
-            } else candidates.addAll(streetwork);
-            Coordinate target = visibleTarget(end, site.m(105), candidates, road, true);
+            var search = new Envelope(end);
+            search.expandBy(site.m(105));
+            index.query(search, item -> candidates.add((Road) item));
+            Coordinate target = visibleTarget(end, site.m(105), candidates, road);
             if (target == null || target.distance(road.start()) < site.m(.01) || target.distance(road.end()) < site.m(.01)) continue;
             var tie = line(end, target);
             if (tie.getLength() >= site.m(18)) {
@@ -307,7 +294,7 @@ final class SketchNetwork {
             search.expandBy(site.m(18));
             List<Road> near = new ArrayList<>();
             index.query(search, item -> near.add((Road) item));
-            Coordinate target = visibleTarget(p, site.m(18), near, road, true);
+            Coordinate target = visibleTarget(p, site.m(18), near, road);
             if (target != null) {
                 var connection = new Road(line(p, target), road.type(), false);
                 if (endPlacement == null) adjusted.add(connection);
@@ -315,15 +302,12 @@ final class SketchNetwork {
             }
         }
         List<Road> snapped = node(adjusted);
-        if (finalRound) {
-            List<Road> cleaned = clean(snapped);
-            if (cleaned.isEmpty()) return List.of();
-            var connected = repair ? cleaned : connectedPart(cleaned);
-            snapped = node(grown ? CoverageStreets.fill(site, connected, repair) : FinalRound.fillGaps(site, connected));
-            if (repair) snapped = stitch(snapped);
-            snapped = grown ? node(GrownHistory.branchSuburbs(site, GrownHistory.removeWedges(site, snapped), repair))
-                    : FinalRound.removeSlivers(site, snapped);
-        }
+        List<Road> prefill = clean(snapped);
+        if (prefill.isEmpty()) return List.of();
+        var connected = repair ? prefill : connectedPart(prefill);
+        snapped = node(CoverageStreets.fill(site, connected, repair));
+        if (repair) snapped = stitch(snapped);
+        snapped = node(GrownHistory.branchSuburbs(site, GrownHistory.removeWedges(site, snapped), repair));
         List<Road> cleaned = clean(snapped);
         return cleaned.isEmpty() ? List.of() : merge(connectedPart(cleaned));
     }
@@ -388,7 +372,7 @@ final class SketchNetwork {
 
     private List<Road> stitch(List<Road> noded) {
         List<Road> expanded = new ArrayList<>(noded);
-        LandLinks router = new LandLinks(site, grown ? 24 : finalRound ? 12 : 32, grown);
+        LandLinks router = new LandLinks(site, 24, true);
         var linkPlacement = repair ? new StreetPlacement(site, noded) : null;
         if (repairDanglingBridges(expanded, router, linkPlacement)) {
             expanded = node(expanded);
@@ -399,15 +383,14 @@ final class SketchNetwork {
         Map<Integer, Coordinate> main = router.entrances(parts.getFirst());
         var pending = new ArrayList<>(parts.subList(1, parts.size()));
         var entrances = new java.util.IdentityHashMap<List<Road>, Map<Integer, Coordinate>>();
-        for (int pass = 0; pass < (finalRound ? 3 : 2) && !pending.isEmpty(); pass++) {
+        for (int pass = 0; pass < 3 && !pending.isEmpty(); pass++) {
             var remaining = new ArrayList<List<Road>>();
             for (List<Road> part : pending) {
                 boolean mainRoad = part.stream().anyMatch(r -> r.type() == RoadClass.ARTERIAL || r.type() == RoadClass.COLLECTOR);
-                if (!mainRoad && mileage(part) < site.m(finalRound ? 160 : 450)) continue;
-                Map<Integer, Coordinate> entrance = grown ? entrances.computeIfAbsent(part, router::entrances) : router.entrances(part);
-                double maxDistance = finalRound
-                        ? (mainRoad ? Math.max(site.m(1800), site.radius * 1.4) : Math.max(site.m(900), site.radius * 0.65))
-                        : site.m(mainRoad ? 1150 : 325);
+                if (!mainRoad && mileage(part) < site.m(160)) continue;
+                Map<Integer, Coordinate> entrance = entrances.computeIfAbsent(part, router::entrances);
+                double maxDistance = mainRoad ? Math.max(site.m(1800), site.radius * 1.4)
+                        : Math.max(site.m(900), site.radius * 0.65);
                 Road link = router.connect(entrance, main, maxDistance);
                 if (link != null && !place(List.of(link), linkPlacement, expanded)) {
                     Road local = new Road(link.path(), RoadClass.LOCAL, link.bridge());

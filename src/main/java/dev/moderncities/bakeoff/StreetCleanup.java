@@ -32,7 +32,6 @@ final class StreetCleanup {
 
     private record Parallel(Road first, Road second, double length, double separation, Coordinate location) {}
     private record Chord(Road road, LineSegment line, double station) {}
-    private record Overlap(double from, double to, double separation) {}
 
     private final SketchSite site;
     private final double minimumMainLength;
@@ -211,7 +210,7 @@ final class StreetCleanup {
             }
         }
         record Pair(Road first, Road second) {}
-        Map<Pair, List<Overlap>> overlaps = new LinkedHashMap<>();
+        Map<Pair, List<StreetPlacement.SegmentOverlap>> overlaps = new LinkedHashMap<>();
         var order = new HashMap<Road, Integer>();
         for (int i = 0; i < roads.size(); i++) order.put(roads.get(i), i);
         for (Chord chord : chords) {
@@ -221,41 +220,36 @@ final class StreetCleanup {
                 Chord other = (Chord) item;
                 if (order.get(other.road) <= order.get(chord.road)) return;
                 var segment = chord.line;
-                if (Math.abs(Math.IEEEremainder(segment.angle() - other.line.angle(), Math.PI))
-                        > Math.toRadians(12)) return;
-                double a = segment.projectionFactor(other.line.p0), b = segment.projectionFactor(other.line.p1);
-                double from = Math.max(0, Math.min(a, b)), to = Math.min(1, Math.max(a, b));
-                if (from >= to) return;
-                Coordinate middle = segment.pointAlong((from + to) / 2);
-                double separation = other.line.distance(middle);
-                var point = GEOMETRY.createPoint(middle);
-                double minimum = site.m(core.covers(point) || strip.covers(point) ? 60
-                        : site.postwar(middle) ? 80 : 70);
-                if (separation >= minimum) return;
+                StreetPlacement.SegmentOverlap overlap = StreetPlacement.segmentOverlap(segment, other.line, site, p -> {
+                    var point = GEOMETRY.createPoint(p);
+                    return core.covers(point) || strip.covers(point);
+                });
+                if (overlap == null) return;
                 double length = segment.getLength();
                 overlaps.computeIfAbsent(new Pair(chord.road, other.road), unused -> new ArrayList<>())
-                        .add(new Overlap(chord.station + from * length, chord.station + to * length, separation));
+                        .add(new StreetPlacement.SegmentOverlap(chord.station + overlap.from() * length,
+                                chord.station + overlap.to() * length, overlap.separation()));
             });
         }
         var result = new ArrayList<Parallel>();
         for (var entry : overlaps.entrySet()) {
             var pair = entry.getKey();
             var spans = entry.getValue();
-            spans.sort(Comparator.comparingDouble(Overlap::from));
-            double from = spans.getFirst().from, to = from, spacing = Double.POSITIVE_INFINITY;
+            spans.sort(Comparator.comparingDouble(StreetPlacement.SegmentOverlap::from));
+            double from = spans.getFirst().from(), to = from, spacing = Double.POSITIVE_INFINITY;
             for (int i = 0; i <= spans.size(); i++) {
-                Overlap span = i == spans.size() ? null : spans.get(i);
-                if (span == null || span.from > to + site.m(2)) {
-                    if (to - from >= site.m(45)) {
+                StreetPlacement.SegmentOverlap span = i == spans.size() ? null : spans.get(i);
+                if (span == null || span.from() > to + site.m(StreetPlacement.PARALLEL_GAP_METRES)) {
+                    if (to - from >= site.m(StreetPlacement.PARALLEL_MIN_METRES)) {
                         var middle = new LengthIndexedLine(pair.first.path()).extractPoint((from + to) / 2);
                         result.add(new Parallel(pair.first, pair.second, to - from, spacing, middle));
                     }
                     if (span == null) break;
-                    from = span.from;
+                    from = span.from();
                     spacing = Double.POSITIVE_INFINITY;
                 }
-                to = Math.max(to, span.to);
-                spacing = Math.min(spacing, span.separation);
+                to = Math.max(to, span.to());
+                spacing = Math.min(spacing, span.separation());
             }
         }
         result.sort(Comparator.comparingDouble(Parallel::separation)

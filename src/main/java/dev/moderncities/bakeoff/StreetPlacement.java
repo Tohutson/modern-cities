@@ -11,6 +11,7 @@ import org.locationtech.jts.linearref.LengthIndexedLine;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.function.Predicate;
 
 import static dev.moderncities.bakeoff.SketchNetwork.Road;
 import static dev.moderncities.bakeoff.SketchNetwork.RoadClass.LOCAL;
@@ -18,6 +19,12 @@ import static dev.moderncities.bakeoff.SketchSite.GEOMETRY;
 
 /** Checks whole growth proposals before adding them to the street network. */
 final class StreetPlacement {
+    static final double PARALLEL_ANGLE = Math.toRadians(12);
+    static final double PARALLEL_GAP_METRES = 2;
+    static final double PARALLEL_MIN_METRES = 45;
+
+    record SegmentOverlap(double from, double to, double separation) {}
+
     private final SketchSite site;
     private final Quadtree index = new Quadtree();
     private final IdentityHashMap<Road, List<Coordinate>> junctions = new IdentityHashMap<>();
@@ -77,6 +84,21 @@ final class StreetPlacement {
         return false;
     }
 
+    static SegmentOverlap segmentOverlap(LineSegment first, LineSegment second,
+                                         SketchSite site, Predicate<Coordinate> inCentre) {
+        if (first.getLength() == 0 || second.getLength() == 0
+                || Math.abs(Math.IEEEremainder(first.angle() - second.angle(), Math.PI)) > PARALLEL_ANGLE) {
+            return null;
+        }
+        double p = first.projectionFactor(second.p0), q = first.projectionFactor(second.p1);
+        double from = Math.max(0, Math.min(p, q)), to = Math.min(1, Math.max(p, q));
+        if (to <= from) return null;
+        Coordinate middle = first.pointAlong((from + to) / 2);
+        double separation = second.distance(middle);
+        double minimum = site.m(inCentre.test(middle) ? 60 : site.postwar(middle) ? 80 : 70);
+        return separation < minimum ? new SegmentOverlap(from, to, separation) : null;
+    }
+
     private boolean parallel(LineString path, LineString other) {
         var first = path.getCoordinates();
         var second = other.getCoordinates();
@@ -85,25 +107,20 @@ final class StreetPlacement {
             var a = new LineSegment(first[i - 1], first[i]);
             if (a.getLength() == 0) continue;
             double endOfOverlap = 0;
-            var matches = new ArrayList<double[]>();
+            var matches = new ArrayList<SegmentOverlap>();
             for (int j = 1; j < second.length; j++) {
                 var b = new LineSegment(second[j - 1], second[j]);
-                if (b.getLength() == 0 || Math.abs(Math.IEEEremainder(a.angle() - b.angle(), Math.PI)) > Math.toRadians(12)) continue;
-                double p = a.projectionFactor(b.p0), q = a.projectionFactor(b.p1);
-                double start = Math.max(0, Math.min(p, q)), end = Math.min(1, Math.max(p, q));
-                if (end <= start) continue;
-                Coordinate middle = a.pointAlong((start + end) / 2);
-                double separation = site.m(centre.covers(GEOMETRY.createPoint(middle)) ? 60 : site.postwar(middle) ? 80 : 70);
-                if (b.distance(middle) < separation) matches.add(new double[]{start, end});
+                SegmentOverlap match = segmentOverlap(a, b, site, p -> centre.covers(GEOMETRY.createPoint(p)));
+                if (match != null) matches.add(match);
             }
-            matches.sort(java.util.Comparator.comparingDouble(pair -> pair[0]));
-            for (double[] match : matches) {
-                if ((match[0] - endOfOverlap) * a.getLength() > site.m(2)) overlap = 0;
-                overlap += Math.max(0, match[1] - Math.max(match[0], endOfOverlap)) * a.getLength();
-                if (overlap >= site.m(45)) return true;
-                endOfOverlap = Math.max(endOfOverlap, match[1]);
+            matches.sort(java.util.Comparator.comparingDouble(SegmentOverlap::from));
+            for (SegmentOverlap match : matches) {
+                if ((match.from() - endOfOverlap) * a.getLength() > site.m(PARALLEL_GAP_METRES)) overlap = 0;
+                overlap += Math.max(0, match.to() - Math.max(match.from(), endOfOverlap)) * a.getLength();
+                if (overlap >= site.m(PARALLEL_MIN_METRES)) return true;
+                endOfOverlap = Math.max(endOfOverlap, match.to());
             }
-            if ((1 - endOfOverlap) * a.getLength() > site.m(2)) overlap = 0;
+            if ((1 - endOfOverlap) * a.getLength() > site.m(PARALLEL_GAP_METRES)) overlap = 0;
         }
         return false;
     }

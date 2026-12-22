@@ -30,7 +30,6 @@ final class LandLinks {
     private final byte[][] links;
     private final PreparedGeometry[] parcels;
 
-    LandLinks(SketchSite site) { this(site, 32, false); }
     LandLinks(SketchSite site, double pitchMetres) { this(site, pitchMetres, false); }
 
     LandLinks(SketchSite site, double pitchMetres, boolean compact) {

@@ -21,8 +21,6 @@ import dev.moderncities.preview.VanillaTerrain;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.util.StaticCache2D;
-import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.data.worldgen.features.MiscOverworldFeatures;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.GenerationChunkHolder;
@@ -45,9 +43,6 @@ public final class CityWorld {
     private static final ConcurrentHashMap<ServerLevel, CityLayout> LAYOUTS = new ConcurrentHashMap<>();
 
     private static final ConcurrentHashMap<ServerLevel, ConcurrentSkipListMap<String, List<BoundingBox>>> REMOVED
-            = new ConcurrentHashMap<>();
-
-    private static final ConcurrentHashMap<ServerLevel, ConcurrentHashMap<Long, List<BoundingBox>>> RETAINED
             = new ConcurrentHashMap<>();
 
     private CityWorld() {}
@@ -167,65 +162,16 @@ public final class CityWorld {
         if (server.overworld() != null) {
             LAYOUTS.remove(server.overworld());
             REMOVED.remove(server.overworld());
-            RETAINED.remove(server.overworld());
         }
     }
 
     public static CityLayout layout(ServerLevel level) { return LAYOUTS.get(level); }
 
     public static boolean excludes(ServerLevel level, CityLayout layout, StructureStart start) {
-        var box = start.getBoundingBox();
         var chunk = start.getChunkPos();
-        if (layout.clipsUnderground() && underground(level, start.getStructure())) {
-            return layout.inside(chunk.getMiddleBlockX(), chunk.getMiddleBlockZ());
-        }
-        if (layout.variableBlend()) {
-            return layout.touches(chunk.getMiddleBlockX(), chunk.getMiddleBlockZ())
-                    || start.getPieces().stream().map(piece -> piece.getBoundingBox())
-                            .anyMatch(piece -> layout.intersects(piece.minX(), piece.minZ(), piece.maxX(), piece.maxZ()));
-        }
-        return layout.inside(chunk.getMiddleBlockX(), chunk.getMiddleBlockZ())
-                || layout.inside(Math.clamp(layout.x(), box.minX(), box.maxX()),
-                        Math.clamp(layout.z(), box.minZ(), box.maxZ()));
-    }
-
-    public static boolean underground(ServerLevel level, Structure structure) {
-        var id = level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getKey(structure);
-        if (id == null || !id.getNamespace().equals("minecraft")) {
-            return false;
-        }
-        return switch (id.getPath()) {
-            case "ancient_city", "mineshaft", "mineshaft_mesa", "trial_chambers", "buried_treasure" -> true;
-            default -> false;
-        };
-    }
-
-    public static void retainUnderground(ServerLevel level, CityLayout layout, StructureStart start) {
-        if (!layout.clipsUnderground() || !underground(level, start.getStructure())) return;
-        for (var piece : start.getPieces()) {
-            BoundingBox box = piece.getBoundingBox();
-            if (!layout.intersects(box.minX() - 1, box.minZ() - 1, box.maxX() + 1, box.maxZ() + 1)) continue;
-            var chunks = RETAINED.computeIfAbsent(level, ignored -> new ConcurrentHashMap<>());
-            for (int cz = (box.minZ() - 1) >> 4; cz <= (box.maxZ() + 1) >> 4; cz++) {
-                for (int cx = (box.minX() - 1) >> 4; cx <= (box.maxX() + 1) >> 4; cx++) {
-                    chunks.compute(ChunkPos.pack(cx, cz), (key, boxes) -> {
-                        var replacement = new java.util.ArrayList<BoundingBox>(boxes == null ? List.of() : boxes);
-                        replacement.add(box);
-                        return List.copyOf(replacement);
-                    });
-                }
-            }
-        }
-    }
-
-    private static List<BoundingBox> retained(ServerLevel level, ChunkPos chunk) {
-        var chunks = RETAINED.get(level);
-        return chunks == null ? List.of() : chunks.getOrDefault(ChunkPos.pack(chunk.x(), chunk.z()), List.of());
-    }
-
-    static boolean preserves(BoundingBox box, int x, int y, int z) {
-        return x >= box.minX() - 1 && x <= box.maxX() + 1 && z >= box.minZ() - 1 && z <= box.maxZ() + 1
-                && y >= box.minY() - 2 && y <= box.maxY() + 1;
+        return layout.touches(chunk.getMiddleBlockX(), chunk.getMiddleBlockZ())
+                || start.getPieces().stream().map(piece -> piece.getBoundingBox())
+                        .anyMatch(piece -> layout.intersects(piece.minX(), piece.minZ(), piece.maxX(), piece.maxZ()));
     }
 
     public static void recordRemoved(ServerLevel level, StructureStart start) {
@@ -257,7 +203,7 @@ public final class CityWorld {
 
     public static boolean blocksExteriorWater(ServerLevel level, BlockPos from, BlockPos to) {
         CityLayout layout = layout(level);
-        if (layout == null || !layout.variableBlend() || !layout.touches(to.getX(), to.getZ())
+        if (layout == null || !layout.touches(to.getX(), to.getZ())
                 || layout.touches(from.getX(), from.getZ())) return false;
         int water = layout.water(to.getX(), to.getZ());
         return water == CityLayout.DRY || to.getY() > water;
@@ -270,12 +216,7 @@ public final class CityWorld {
 
     public static boolean owns(WorldGenRegion region, BlockPos pos) {
         CityLayout layout = layout(region.getLevel());
-        int x = pos.getX(), z = pos.getZ();
-        if (layout == null || !layout.touches(x, z)) return false;
-        if (layout.clipsUnderground() && !layout.inside(x, z) && pos.getY() < CityGround.blendFoundation(layout, x, z)) {
-            return retained(region.getLevel(), ChunkPos.containing(pos)).stream().noneMatch(b -> preserves(b, x, pos.getY(), z));
-        }
-        return true;
+        return layout != null && layout.touches(pos.getX(), pos.getZ());
     }
 
     public static boolean hasBuiltGround(ChunkAccess chunk) {
@@ -289,12 +230,9 @@ public final class CityWorld {
             synchronized (chunk) {
                 var timing = new ShapeEvent();
                 timing.begin();
-                if (layout.clipsUnderground()) restoreRetained(level, layout, cache, chunk);
-                CityGround.apply(layout, chunk, retained(level, chunk.getPos()));
-                if (layout.dressed()) {
-                    CityPlanting.apply(level, layout, chunk);
-                    CityPlanting.blendSurfaceBiomes(level, layout, chunk);
-                }
+                CityGround.apply(layout, chunk);
+                CityPlanting.apply(level, layout, chunk);
+                CityPlanting.blendSurfaceBiomes(level, layout, chunk);
                 ((GroundState) chunk).moderncities$markGroundBuilt();
                 timing.end();
                 timing.commit();
@@ -307,46 +245,6 @@ public final class CityWorld {
     @jdk.jfr.Enabled(false)
     @jdk.jfr.StackTrace(false)
     private static final class ShapeEvent extends jdk.jfr.Event {}
-
-    private static void restoreRetained(ServerLevel level, CityLayout layout,
-            StaticCache2D<GenerationChunkHolder> cache, ChunkAccess chunk) {
-        // Starts may already be on disk when a previously ungenerated part of a ring is loaded.
-        var boxes = new java.util.ArrayList<>(retained(level, chunk.getPos()));
-        ChunkPos pos = chunk.getPos();
-        long self = ChunkPos.pack(pos.x(), pos.z());
-        chunk.getAllReferences().forEach((structure, references) -> {
-            if (!underground(level, structure)) {
-                return;
-            }
-            for (long reference : references) {
-                int cx = ChunkPos.getX(reference);
-                int cz = ChunkPos.getZ(reference);
-                if (!cache.contains(cx, cz)) {
-                    continue;
-                }
-                var source = reference == self ? chunk : cache.get(cx, cz).getChunkIfPresentUnchecked(ChunkStatus.STRUCTURE_STARTS);
-                if (source == null) {
-                    continue;
-                }
-                var start = source.getStartForStructure(structure);
-                if (start != null && start.isValid() && !excludes(level, layout, start)) {
-                    for (var piece : start.getPieces()) {
-                        var box = piece.getBoundingBox();
-                        if (box.maxX() + 1 >= pos.getMinBlockX() && box.minX() - 1 <= pos.getMaxBlockX()
-                                && box.maxZ() + 1 >= pos.getMinBlockZ() && box.minZ() - 1 <= pos.getMaxBlockZ()
-                                && !boxes.contains(box)) {
-                            boxes.add(box);
-                        }
-                    }
-                }
-            }
-        });
-        if (!boxes.isEmpty()) {
-            RETAINED.computeIfAbsent(level, ignored -> new ConcurrentHashMap<>()).merge(self, List.copyOf(boxes),
-                    (previous, restored) -> java.util.stream.Stream.concat(previous.stream(), restored.stream())
-                            .distinct().toList());
-        }
-    }
 
     private static Path layoutFile(MinecraftServer server) {
         return server.getWorldPath(LevelResource.ROOT).resolve(LAYOUT_FILE);

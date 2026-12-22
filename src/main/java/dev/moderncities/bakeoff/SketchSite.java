@@ -46,18 +46,18 @@ final class SketchSite {
     final double radius;
     final Geometry water;
     final Geometry park;
-    final Geometry safe;
-    final PreparedGeometry prepared;
+    Geometry safe;
+    PreparedGeometry prepared;
     final List<Polygon> parcels;
     final Map<String, District> districts = new LinkedHashMap<>();
     final List<Bridge> bridges = new ArrayList<>();
     final int bridgeBudget;
-    final LengthIndexedLine river;
-    private final LineSegment[] riverSegments;
+    LengthIndexedLine river;
+    private LineSegment[] riverSegments;
     private final double unitsPerMetre;
     final double riverWidth;
-    private final List<PreparedGeometry> dryParcels;
-    private final PreparedGeometry postwar;
+    private List<PreparedGeometry> dryParcels;
+    private PreparedGeometry postwar;
 
     SketchSite(Path path, boolean indexDryParcels) throws IOException {
         this(read(path), indexDryParcels);
@@ -114,13 +114,7 @@ final class SketchSite {
             specs.add(new BridgeSpec(row.get("id").getAsString(),
                     line(coords(row.getAsJsonArray("coordinates"))), line(coords(row.getAsJsonArray("span")))));
         }
-        this.safe = buildBridgesAndSafe(specs, indexDryParcels);
-        this.prepared = PreparedGeometryFactory.prepare(safe);
-        this.dryParcels = indexDryParcels ? polygons(safe).stream().map(PreparedGeometryFactory::prepare).toList() : null;
-        this.postwar = PreparedGeometryFactory.prepare(districts.get(POSTWAR).area());
-        LineString riverLine = line(coords(root.getAsJsonObject("river_centreline").getAsJsonArray("coordinates")));
-        this.river = new LengthIndexedLine(riverLine);
-        this.riverSegments = toSegments(riverLine);
+        init(specs, indexDryParcels, line(coords(root.getAsJsonObject("river_centreline").getAsJsonArray("coordinates"))));
     }
 
     SketchSite(double radius, double riverWidth, Geometry water, Geometry park, List<Polygon> parcels,
@@ -133,9 +127,13 @@ final class SketchSite {
         this.parcels = parcels;
         districtAreas.forEach((zone, area) -> districts.put(zone, new District(zone, area)));
         this.bridgeBudget = bridgeBudget;
-        this.safe = buildBridgesAndSafe(specs, true);
+        init(specs, true, riverLine);
+    }
+
+    private void init(List<BridgeSpec> specs, boolean indexDryParcels, LineString riverLine) {
+        this.safe = buildBridgesAndSafe(specs, indexDryParcels);
         this.prepared = PreparedGeometryFactory.prepare(safe);
-        this.dryParcels = polygons(safe).stream().map(PreparedGeometryFactory::prepare).toList();
+        this.dryParcels = indexDryParcels ? polygons(safe).stream().map(PreparedGeometryFactory::prepare).toList() : null;
         this.postwar = PreparedGeometryFactory.prepare(districts.get(POSTWAR).area());
         this.river = new LengthIndexedLine(riverLine);
         this.riverSegments = toSegments(riverLine);
@@ -191,6 +189,10 @@ final class SketchSite {
     double m(double metres) { return metres * unitsPerMetre; }
 
     Polygon parcelAt(Coordinate p) {
+        return parcelAt(parcels, p);
+    }
+
+    static Polygon parcelAt(List<Polygon> parcels, Coordinate p) {
         var point = GEOMETRY.createPoint(p);
         for (Polygon parcel : parcels) if (parcel.covers(point)) return parcel;
         return null;

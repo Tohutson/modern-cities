@@ -20,6 +20,13 @@ final class ReliefSurface {
     static final double DECK_MARGIN = 4;
     private static final int MISSING = Integer.MIN_VALUE;
     private static final int WATER_DATUM = 62;
+    private static final int[][] SWEEP_FWD = {{-1, 0}, {-1, -1}, {0, -1}, {1, -1}};
+    private static final int[][] SWEEP_BWD = {{1, 0}, {1, 1}, {0, 1}, {-1, 1}};
+
+    @FunctionalInterface
+    interface SweepStep {
+        void relax(int cell, int neighbor, float step);
+    }
 
     enum Setting {
         GENTLE(10, 12);
@@ -170,17 +177,28 @@ final class ReliefSurface {
     }
 
     private void findShores() {
-        int[][] fwd = {{-1, 0}, {-1, -1}, {0, -1}, {1, -1}}, bwd = {{1, 0}, {1, 1}, {0, 1}, {-1, 1}};
-        for (int i = 0; i < water.length; i++) for (int[] d : fwd) approach(i, d[0], d[1]);
-        for (int i = water.length - 1; i >= 0; i--) for (int[] d : bwd) approach(i, d[0], d[1]);
+        sweep8(width, 11.314f, (cell, other, step) -> {
+            float distance = shoreDistance[other] + step;
+            if (distance < shoreDistance[cell]) {
+                shoreDistance[cell] = distance;
+                nearestWet[cell] = nearestWet[other];
+            }
+        });
     }
 
-    private void approach(int i, int dx, int dz) {
-        int col = i % width + dx, row = i / width + dz;
-        if (col < 0 || row < 0 || col >= width || row >= width) return;
-        int other = row * width + col;
-        float distance = shoreDistance[other] + (dx == 0 || dz == 0 ? STEP : 11.314f);
-        if (distance < shoreDistance[i]) { shoreDistance[i] = distance; nearestWet[i] = nearestWet[other]; }
+    static void sweep8(int width, float diagonalStep, SweepStep step) {
+        int count = width * width;
+        for (int i = 0; i < count; i++) sweepNeighbors(width, i, SWEEP_FWD, diagonalStep, step);
+        for (int i = count - 1; i >= 0; i--) sweepNeighbors(width, i, SWEEP_BWD, diagonalStep, step);
+    }
+
+    private static void sweepNeighbors(int width, int cell, int[][] offsets, float diagonalStep, SweepStep step) {
+        int col = cell % width, row = cell / width;
+        for (int[] d : offsets) {
+            int nextCol = col + d[0], nextRow = row + d[1];
+            if (nextCol < 0 || nextRow < 0 || nextCol >= width || nextRow >= width) continue;
+            step.relax(cell, nextRow * width + nextCol, d[0] == 0 || d[1] == 0 ? STEP : diagonalStep);
+        }
     }
 
     private double design(int i) {

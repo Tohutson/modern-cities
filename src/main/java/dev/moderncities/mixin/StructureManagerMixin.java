@@ -31,13 +31,9 @@ abstract class StructureManagerMixin {
             StructureAccess chunk, CallbackInfo callback) {
         ServerLevel world = moderncities$world();
         CityLayout layout = moderncities$layout(world);
-        if (layout != null && start.isValid()) {
-            if (CityWorld.excludes(world, layout, start)) {
-                CityWorld.recordRemoved(world, start);
-                callback.cancel();
-            } else {
-                CityWorld.retainUnderground(world, layout, start);
-            }
+        if (layout != null && start.isValid() && CityWorld.excludes(world, layout, start)) {
+            CityWorld.recordRemoved(world, start);
+            callback.cancel();
         }
     }
 
@@ -48,8 +44,7 @@ abstract class StructureManagerMixin {
         CityLayout layout = moderncities$layout(world);
         if (layout != null) {
             var position = placement.getLocatePos(chunk);
-            boolean whole = layout.variableBlend() && (!layout.clipsUnderground() || !CityWorld.underground(world, structure));
-            if (whole ? layout.touches(position.getX(), position.getZ()) : layout.inside(position.getX(), position.getZ())) {
+            if (layout.touches(position.getX(), position.getZ())) {
                 callback.setReturnValue(StructureCheckResult.START_NOT_PRESENT);
             }
         }
@@ -66,7 +61,6 @@ abstract class StructureManagerMixin {
 
     @Unique
     private CityLayout moderncities$layout(ServerLevel world) {
-        CityLayout layout = world == null ? null : CityWorld.layout(world);
-        return layout == null || layout.legacy() ? null : layout;
+        return world == null ? null : CityWorld.layout(world);
     }
 }

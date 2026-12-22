@@ -16,11 +16,13 @@ import org.locationtech.jts.linearref.LengthIndexedLine;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.DoubleUnaryOperator;
 
 import static dev.moderncities.bakeoff.SketchNetwork.Road;
 import static dev.moderncities.bakeoff.SketchNetwork.RoadClass;
@@ -130,23 +132,13 @@ final class GrownHistory {
     }
 
     private void seedSuburb(Polygon parcel, PreparedGeometry zone) {
-        var bounds = parcel.getEnvelopeInternal();
-        double span = Math.hypot(bounds.getWidth(), bounds.getHeight());
         var collectors = new ArrayList<Proposal>();
-        for (double angle : new double[]{-.15, Math.PI / 2 - .15}) {
-            int index = 0;
-            for (double shift = -span / 2 + site.m(315); shift < span / 2; shift += site.m(420), index++) {
-                RoadClass type = index % 2 == 0 ? RoadClass.ARTERIAL : RoadClass.COLLECTOR;
-                Coordinate anchor = move(bounds.centre(), angle + Math.PI / 2, shift);
-                for (LineString section : site.clip(StreetPatterns.axis(anchor, angle, span), parcel, zone)) {
-                    if (section.getLength() < site.m(type == RoadClass.ARTERIAL ? 220 : 170)) continue;
-                    Coordinate seed = section.getCentroid().getCoordinate();
-                    var target = type == RoadClass.ARTERIAL ? queue : collectors;
-                    target.add(new Proposal(seed, angle, section.getLength() * .55, type, zone));
-                    target.add(new Proposal(seed, angle + Math.PI, section.getLength() * .55, type, zone));
-                }
-            }
-        }
+        sweepRays(parcel, zone, -.15, site.m(420), site.m(420), unused -> site.m(315), (family, index, angle, section) -> {
+            RoadClass type = index % 2 == 0 ? RoadClass.ARTERIAL : RoadClass.COLLECTOR;
+            if (section.getLength() < site.m(type == RoadClass.ARTERIAL ? 220 : 170)) return;
+            addOppositeProposals(type == RoadClass.ARTERIAL ? queue : collectors,
+                    section.getCentroid().getCoordinate(), angle, section.getLength() * .55, type, zone, 0);
+        });
         queue.addAll(collectors);
         for (SketchSite.Bridge bridge : site.bridges) {
             for (int end : new int[]{0, bridge.axis().getNumPoints() - 1}) {
@@ -184,27 +176,45 @@ final class GrownHistory {
                              double turn, double curve, int collectorEvery, boolean crossCollectors,
                              List<Proposal> locals) {
         var dry = PreparedGeometryFactory.prepare(dryArea);
-        var bounds = dryArea.getEnvelopeInternal();
+        sweepRays(dryArea, dry, angle, site.m(spacing), site.m(cross), sep -> sep * .54, (family, lineIndex, axis, segment) -> {
+            if (segment.getLength() <= site.m(85)) return;
+            Coordinate middle = segment.getCentroid().getCoordinate();
+            if (!site.dry(middle)) return;
+            boolean isCollector = collectorEvery > 0 && (family == 0 || crossCollectors) && lineIndex % collectorEvery == 0;
+            RoadClass type = isCollector ? RoadClass.COLLECTOR : RoadClass.LOCAL;
+            addOppositeProposals(type == RoadClass.COLLECTOR ? queue : locals,
+                    middle, axis + turn, segment.getLength() * .56, type, zone, curve);
+        });
+    }
+
+    @FunctionalInterface
+    private interface RayVisitor {
+        void visit(int family, int lineIndex, double axis, LineString segment);
+    }
+
+    private void sweepRays(Geometry area, PreparedGeometry dry, double baseAngle,
+                           double firstSpacing, double secondSpacing, DoubleUnaryOperator startOffset,
+                           RayVisitor visitor) {
+        var bounds = area.getEnvelopeInternal();
         Coordinate centre = bounds.centre();
         double diagonal = Math.hypot(bounds.getWidth(), bounds.getHeight());
-        for (int family = 0; family < (Double.isFinite(cross) ? 2 : 1); family++) {
-            double axis = angle + family * Math.PI / 2;
-            double separation = site.m(family == 0 ? spacing : cross);
-            int lineIndex = 0;
-            for (double offset = -diagonal / 2 + separation * .54; offset < diagonal / 2; offset += separation, lineIndex++) {
-                boolean isCollector = collectorEvery > 0 && (family == 0 || crossCollectors) && lineIndex % collectorEvery == 0;
-                RoadClass type = isCollector ? RoadClass.COLLECTOR : RoadClass.LOCAL;
+        for (int family = 0; family < 2; family++) {
+            double axis = baseAngle + family * Math.PI / 2;
+            double separation = family == 0 ? firstSpacing : secondSpacing;
+            double offset = -diagonal / 2 + startOffset.applyAsDouble(separation);
+            for (int lineIndex = 0; offset < diagonal / 2; offset += separation, lineIndex++) {
                 var ray = StreetPatterns.axis(move(centre, axis + Math.PI / 2, offset), axis, diagonal);
-                for (var segment : site.clip(ray, dryArea, dry)) {
-                    if (segment.getLength() <= site.m(85)) continue;
-                    Coordinate middle = segment.getCentroid().getCoordinate();
-                    if (!site.dry(middle)) continue;
-                    var target = type == RoadClass.COLLECTOR ? queue : locals;
-                    target.add(new Proposal(middle, axis + turn, segment.getLength() * .56, type, zone, curve));
-                    target.add(new Proposal(middle, axis + Math.PI + turn, segment.getLength() * .56, type, zone, -curve));
+                for (LineString segment : site.clip(ray, area, dry)) {
+                    visitor.visit(family, lineIndex, axis, segment);
                 }
             }
         }
+    }
+
+    private static void addOppositeProposals(Collection<Proposal> target, Coordinate seed, double heading,
+                                             double distance, RoadClass type, PreparedGeometry zone, double curve) {
+        target.add(new Proposal(seed, heading, distance, type, zone, curve));
+        target.add(new Proposal(seed, heading + Math.PI, distance, type, zone, -curve));
     }
 
     private void runEra() {
